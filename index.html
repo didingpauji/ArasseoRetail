@@ -192,6 +192,9 @@
         let syncUrl = localStorage.getItem(SYNC_URL_KEY) || '';
         let _syncTimer = null;
         let _isSyncing = false;
+        const DIGITAL_CATEGORIES = [
+            { id: 'pulsa', name: 'Pulsa Reguler', icon: 'smartphone' },
+            { id: 'data', name: 'Paket Data Internet', icon: 'globe' },
             { id: 'smstlp', name: 'Paket SMS & Telepon', icon: 'mail' },
             { id: 'transfer', name: 'Pulsa Transfer', icon: 'repeat' },
             { id: 'ewallet', name: 'E-Wallet (OVO, Gopay, dll)', icon: 'wallet' },
@@ -440,6 +443,10 @@
 
         // ======================== AUTH ========================
         function switchAuthMode(mode) {
+            document.getElementById('loginForm').classList.toggle('hidden', mode !== 'login');
+            document.getElementById('registerForm').classList.toggle('hidden', mode !== 'register');
+        }
+
         async function handleLogin(e) {
             e.preventDefault();
             // Tarik data user terbaru dari server sebelum cek login (jika syncUrl aktif)
