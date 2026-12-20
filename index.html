@@ -246,10 +246,11 @@
                 digitalTx: [],
                 deposits: [],
                 notifications: [],
+                banks: JSON.parse(JSON.stringify(DEFAULT_BANKS)),
                 cashShifts: [],
                 cashMutations: [],
                 activeShifts: {},
-                banks: JSON.parse(JSON.stringify(DEFAULT_BANKS)),
+                chats: [],
                 apiConfig: {
                     provider: 'server_a',
                     userId: '',
@@ -258,7 +259,7 @@
                     memberId: '',
                     pin: '',
                     password: '',
-                    proxyUrl: '',
+                    proxyUrl: 'https://arasseo.my.id/portalpulsa-proxy.php',
                     syncUrl: DEFAULT_SYNC_URL,
                     globalMarkup: 500,
                     serverBalance: 0
@@ -266,45 +267,106 @@
             };
         }
 
-        // ======================== STATE ========================
-        let db = loadDB();
-        let currentUser = loadSession();
-        let activePage = 'pos';
-        let activeBranch = 'all';
-        let posTab = 'fisik';
-        let cart = [];
-        let selectedDigitalCat = 'pulsa';
-        let selectedDigitalCode = 'T5';
-        let digitalSearch = '';
-        let catalogTab = 'fisik';
-        let catalogSearch = '';
-        let manageDigCat = 'all';
-        let manageDigSort = 'code_asc';
-        let manageDigSearch = '';
-        let reportTab = 'sales';
-        let showPasswords = {};
-
-        // ======================== STORAGE & SYNC ========================
         function loadDB() {
             try {
                 const raw = localStorage.getItem(DB_KEY);
-                if (!raw) return defaultDB();
-                const parsed = JSON.parse(raw);
-                const def = defaultDB();
-                const merged = { ...def, ...parsed, apiConfig: { ...def.apiConfig, ...(parsed.apiConfig || {}) } };
-                if (!merged.apiConfig.syncUrl && DEFAULT_SYNC_URL) {
-                    merged.apiConfig.syncUrl = DEFAULT_SYNC_URL;
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    return {
+                        ...defaultDB(),
+                        ...parsed,
+                        apiConfig: {
+                            ...defaultDB().apiConfig,
+                            ...(parsed.apiConfig || {}),
+                            syncUrl: (parsed.apiConfig && parsed.apiConfig.syncUrl) || DEFAULT_SYNC_URL
+                        }
+                    };
                 }
-                if (!Array.isArray(merged.banks) || merged.banks.length === 0) {
-                    merged.banks = def.banks;
-                } else {
-                    def.banks.forEach(b => {
-                        if (!merged.banks.find(x => x.id === b.id)) merged.banks.push(b);
+            } catch (e) {}
+            return defaultDB();
+        }
+
+        let db = loadDB();
+        let currentUser = loadSession();
+        let activePage = 'pos';
+        let activeBranch = currentUser && currentUser.role === 'kasir' ? currentUser.branchId : 'all';
+        let posTab = 'fisik';
+        let catalogTab = 'fisik';
+        let selectedDigitalCat = 'pulsa';
+        let selectedDigitalCode = 'T5';
+        let digitalSearch = '';
+        let catalogSearch = '';
+        let manageDigSearch = '';
+        let manageDigCat = 'all';
+        let manageDigSort = 'code_asc';
+        let showPasswords = {};
+        let cart = [];
+
+        async function submitDigitalTx(code) {
+            const target = (document.getElementById('digTarget').value || '').trim();
+            if (!target) return showToast('Masukkan nomor tujuan terlebih dahulu!', 'error');
+            const dp = db.digitalProducts.find(p => p.code === code);
+            if (!dp) return showToast('Pilih produk terlebih dahulu!', 'error');
+
+            const liveUser = db.users.find(u => u.id === currentUser.id);
+            if (liveUser && liveUser.role === 'mitra' && (liveUser.balance || 0) < dp.sellPrice) {
+                return showToast('Saldo Mitra tidak mencukupi. Silakan Deposit Saldo!', 'error');
+            }
+
+            const cfg = db.apiConfig;
+            if (!cfg.proxyUrl || !cfg.userId || !cfg.key || !cfg.secret) {
+                return showToast('Konfigurasi API PortalPulsa belum lengkap di Pengaturan API H2H!', 'error');
+            }
+
+            const trxId = 'DIG-' + Date.now().toString().slice(-6);
+            showToast(`Mengirim ${dp.name} ke ${target}...`, 'info');
+
+            try {
+                const payload = {
+                    inquiry: 'I',
+                    code: dp.code,
+                    phone: target,
+                    idcust: target,
+                    trxid_api: trxId,
+                    no: 1
+                };
+                const res = await fetch(cfg.proxyUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userId: cfg.userId,
+                        key: cfg.key,
+                        secret: cfg.secret,
+                        payload
+                    })
+                });
+                const data = await res.json();
+
+                if (data && data.result === 'success') {
+                    if (liveUser && liveUser.role === 'mitra') {
+                        liveUser.balance -= dp.sellPrice;
+                    }
+                    db.digitalTx.unshift({
+                        id: trxId,
+                        date: new Date().toLocaleString('id-ID'),
+                        code: dp.code,
+                        name: dp.name,
+                        target,
+                        price: dp.sellPrice,
+                        userId: currentUser.id,
+                        userName: currentUser.name,
+                        status: 'SUKSES',
+                        note: data.message || ''
                     });
+                    saveDB();
+                    renderPage();
+                    showToast(data.message || `Transaksi ${dp.name} ke ${target} berhasil dikirim ke server!`, 'success');
+                } else {
+                    const errMsg = (data && data.message) ? String(data.message) : 'Transaksi ditolak oleh server PortalPulsa.';
+                    showToast(errMsg, 'error');
                 }
-                return merged;
             } catch (e) {
-                return defaultDB();
+                showToast('Gagal menghubungi proxy PortalPulsa. Periksa URL Proxy & koneksi hosting.', 'error');
             }
         }
 
@@ -423,6 +485,7 @@
                 manageDigital: 'Kelola Produk Digital',
                 reports: 'Laporan Penjualan',
                 cashHistory: 'Saldo Kasir',
+                chatAdmin: currentUser.role === 'admin' ? 'Pesan / Chat Masuk' : 'Chat Admin',
                 api: 'Pengaturan API H2H'
             };
             title.textContent = titles[activePage] || 'KasirPro';
@@ -436,6 +499,7 @@
             else if (activePage === 'manageDigital') main.innerHTML = renderManageDigital();
             else if (activePage === 'reports') main.innerHTML = renderReports();
             else if (activePage === 'cashHistory') main.innerHTML = renderCashHistory();
+            else if (activePage === 'chatAdmin') main.innerHTML = renderChatAdmin();
             else if (activePage === 'api') main.innerHTML = renderAPISettings();
 
             lucide.createIcons();
@@ -634,6 +698,7 @@
                 { id: 'manageDigital', label: 'Kelola Produk Digital', icon: 'sliders-horizontal', roles: ['admin'] },
                 { id: 'reports', label: 'Laporan Penjualan', icon: 'bar-chart-3', roles: ['admin', 'mitra', 'kasir'] },
                 { id: 'cashHistory', label: 'Saldo Kasir', icon: 'wallet', roles: ['admin', 'mitra', 'kasir'] },
+                { id: 'chatAdmin', label: currentUser.role === 'admin' ? 'Pesan / Chat' : 'Chat Admin', icon: 'message-circle', roles: ['admin', 'mitra', 'kasir'] },
                 { id: 'api', label: 'Pengaturan API H2H', icon: 'settings', roles: ['admin'] }
             ];
             const nav = document.getElementById('sidebarNav');
@@ -1111,9 +1176,10 @@
                             ${list.map(u => {
                                 const bName = u.branchId === 'all' ? 'Semua Cabang' : (db.branches.find(b => b.id === u.branchId)?.name || '-');
                                 const vis = showPasswords[u.id];
-                                return `<tr>
+                                const isFrozen = u.suspended === true;
+                                return `<tr class="${isFrozen ? 'bg-rose-50/40' : ''}">
                                     <td class="p-4">
-                                        <div class="font-bold text-slate-800">${u.name}</div>
+                                        <div class="font-bold text-slate-800">${u.name} ${isFrozen ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-extrabold">BEKU</span>' : ''}</div>
                                         <div class="text-[11px] text-slate-400">@${u.username}</div>
                                     </td>
                                     <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 text-indigo-600 uppercase">${u.role === 'mitra' ? 'ADMIN MITRA' : 'KASIR'}</span></td>
@@ -1126,6 +1192,7 @@
                                     <td class="p-4 text-right space-x-2 whitespace-nowrap">
                                         ${u.role === 'kasir' ? `<button onclick="openChangeBranchModal('${u.id}')" class="text-indigo-600 font-bold hover:underline">Ubah Cabang</button>` : ''}
                                         ${currentUser.role === 'admin' && u.role === 'mitra' ? `<button onclick="openAddBalanceModal('${u.id}')" class="text-emerald-600 font-bold hover:underline">+Saldo</button>` : ''}
+                                        ${currentUser.role === 'admin' ? `<button onclick="toggleFreezeUser('${u.id}')" class="${isFrozen ? 'text-emerald-600' : 'text-rose-600'} font-bold hover:underline">${isFrozen ? 'Aktifkan' : 'Bekukan'}</button>` : ''}
                                         <button onclick="openResetPassModal('${u.id}')" class="text-amber-600 font-bold hover:underline">Reset Sandi</button>
                                         <button onclick="deleteUser('${u.id}')" class="text-rose-500 font-bold hover:underline">Hapus</button>
                                     </td>
@@ -1253,92 +1320,114 @@
             renderPage();
         }
 
-        // ======================== 7. KELOLA PRODUK DIGITAL (SUPER ADMIN) ========================
-        function renderManageDigital() {
-            const q = manageDigSearch.trim().toLowerCase();
-            let list = db.digitalProducts.filter(p => (manageDigCat === 'all' || p.cat === manageDigCat) && (!q || p.code.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)));
+        function toggleFreezeUser(id) {
+            const u = db.users.find(x => x.id === id);
+            if (!u) return;
+            u.suspended = !u.suspended;
+            saveDB();
+            renderPage();
+            showToast(u.suspended ? `Akun ${u.name} berhasil dibekukan!` : `Akun ${u.name} kembali aktif!`, u.suspended ? 'error' : 'success');
+        }
 
-            const sorts = {
-                code_asc: (a, b) => a.code.localeCompare(b.code),
-                code_desc: (a, b) => b.code.localeCompare(a.code),
-                name_asc: (a, b) => a.name.localeCompare(b.name),
-                name_desc: (a, b) => b.name.localeCompare(a.name),
-                cat_asc: (a, b) => a.cat.localeCompare(b.cat),
-                price_asc: (a, b) => a.sellPrice - b.sellPrice,
-                price_desc: (a, b) => b.sellPrice - a.sellPrice
-            };
-            list.sort(sorts[manageDigSort] || sorts.code_asc);
-            const activeCount = db.digitalProducts.filter(p => p.visible !== false).length;
+        // ======================== 8C. CHAT ADMIN (WA & LIVE CHAT) ========================
+        let selectedChatUserId = null;
+        function renderChatAdmin() {
+            const adminUser = db.users.find(u => u.role === 'admin') || { phone: '082269363656' };
+            const waNum = String(adminUser.phone || '082269363656').replace(/^0/, '62').replace(/[^0-9]/g, '');
+            db.chats = db.chats || [];
+
+            if (currentUser.role !== 'admin') {
+                const msgs = db.chats.filter(c => c.threadUserId === currentUser.id);
+                const waText = encodeURIComponent(`Halo Admin KasirPro, saya ${currentUser.name} (@${currentUser.username}) butuh bantuan.`);
+                return `
+                    <div class="bg-white p-5 rounded-3xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <div class="font-extrabold text-sm text-slate-800">Butuh Bantuan? Hubungi Admin</div>
+                            <div class="text-xs text-slate-500">Pilih chat langsung via WhatsApp atau Live Chat di dalam aplikasi.</div>
+                        </div>
+                        <a href="https://wa.me/${waNum}?text=${waText}" target="_blank" rel="noopener" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-2">
+                            <i data-lucide="message-circle" class="w-4 h-4"></i> Chat WhatsApp Admin
+                        </a>
+                    </div>
+                    <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden flex flex-col h-[60vh]">
+                        <div class="px-5 py-3.5 border-b border-slate-100 font-extrabold text-xs text-slate-700 bg-slate-50">Live Chat dengan Super Admin</div>
+                        <div class="flex-1 overflow-y-auto p-4 space-y-2.5">
+                            ${msgs.length === 0 ? `<div class="text-center py-10 text-xs text-slate-400">Belum ada pesan. Kirim pesan pertama Anda di bawah.</div>` : msgs.map(m => `
+                                <div class="flex ${m.senderRole === 'admin' ? 'justify-start' : 'justify-end'}">
+                                    <div class="max-w-[80%] px-3.5 py-2.5 rounded-2xl text-xs ${m.senderRole === 'admin' ? 'bg-slate-100 text-slate-800' : 'bg-indigo-600 text-white'}">
+                                        <div class="font-bold text-[10px] opacity-75 mb-0.5">${m.senderName} • ${m.time}</div>
+                                        <div class="leading-relaxed">${m.text}</div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <form onsubmit="sendChatMessage(event, '${currentUser.id}')" class="p-3 border-t border-slate-100 flex gap-2 bg-slate-50">
+                            <input id="chatInput" type="text" required placeholder="Tulis pesan untuk Admin..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <button type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs">Kirim</button>
+                        </form>
+                    </div>
+                `;
+            }
+
+            // Tampilan Super Admin: daftar thread chat dari Mitra/Kasir
+            const userIds = [...new Set(db.chats.map(c => c.threadUserId))];
+            if (!selectedChatUserId && userIds.length > 0) selectedChatUserId = userIds[0];
+            const activeMsgs = selectedChatUserId ? db.chats.filter(c => c.threadUserId === selectedChatUserId) : [];
+            const activeUserObj = db.users.find(u => u.id === selectedChatUserId);
 
             return `
-                <div class="bg-white p-5 rounded-3xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <div class="font-extrabold text-sm text-slate-800">Kontrol Tampil Produk Digital</div>
-                        <div class="text-xs text-slate-500">Total: <b>${db.digitalProducts.length}</b> produk • Ditampilkan: <b class="text-emerald-600">${activeCount}</b> produk</div>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 h-[70vh]">
+                    <div class="bg-white rounded-3xl border border-slate-200 overflow-y-auto p-3 space-y-1.5">
+                        <div class="px-2 py-1.5 font-extrabold text-xs text-slate-500 uppercase">Daftar Pesan Masuk</div>
+                        ${userIds.length === 0 ? `<div class="text-center py-8 text-xs text-slate-400">Belum ada pesan masuk.</div>` : userIds.map(uid => {
+                            const u = db.users.find(x => x.id === uid) || { name: 'Pengguna', username: uid };
+                            const last = db.chats.filter(c => c.threadUserId === uid).slice(-1)[0];
+                            return `<button onclick="selectedChatUserId='${uid}'; renderPage()" class="w-full text-left p-3 rounded-2xl border transition ${selectedChatUserId === uid ? 'bg-indigo-50 border-indigo-300' : 'bg-white border-slate-100 hover:bg-slate-50'}">
+                                <div class="font-bold text-xs text-slate-800">${u.name}</div>
+                                <div class="text-[11px] text-slate-500 truncate mt-0.5">${last ? last.text : ''}</div>
+                            </button>`;
+                        }).join('')}
                     </div>
-                    <div class="flex flex-wrap gap-2">
-                        <button onclick="autoCategorizeAll()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">Rapikan Kategori</button>
-                        <button onclick="syncDigitalFromServer()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Tarik Produk Server</button>
-                        <button onclick="openAddDigitalModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">+ Tambah Produk</button>
+                    <div class="lg:col-span-2 bg-white rounded-3xl border border-slate-200 overflow-hidden flex flex-col">
+                        <div class="px-5 py-3.5 border-b border-slate-100 font-extrabold text-xs text-slate-700 bg-slate-50">
+                            ${activeUserObj ? `Chat dengan ${activeUserObj.name} (@${activeUserObj.username})` : 'Pilih percakapan di sebelah kiri'}
+                        </div>
+                        <div class="flex-1 overflow-y-auto p-4 space-y-2.5">
+                            ${activeMsgs.length === 0 ? `<div class="text-center py-10 text-xs text-slate-400">Belum ada pesan.</div>` : activeMsgs.map(m => `
+                                <div class="flex ${m.senderRole === 'admin' ? 'justify-end' : 'justify-start'}">
+                                    <div class="max-w-[80%] px-3.5 py-2.5 rounded-2xl text-xs ${m.senderRole === 'admin' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-800'}">
+                                        <div class="font-bold text-[10px] opacity-75 mb-0.5">${m.senderName} • ${m.time}</div>
+                                        <div class="leading-relaxed">${m.text}</div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        ${selectedChatUserId ? `
+                            <form onsubmit="sendChatMessage(event, '${selectedChatUserId}')" class="p-3 border-t border-slate-100 flex gap-2 bg-slate-50">
+                                <input id="chatInput" type="text" required placeholder="Tulis balasan untuk ${activeUserObj ? activeUserObj.name : 'pengguna'}..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <button type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs">Kirim</button>
+                            </form>
+                        ` : ''}
                     </div>
-                </div>
-
-                <div class="flex flex-wrap gap-2">
-                    <select onchange="manageDigCat=this.value; renderPage()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold">
-                        <option value="all" ${manageDigCat === 'all' ? 'selected' : ''}>Semua Kategori</option>
-                        ${DIGITAL_CATEGORIES.map(c => `<option value="${c.id}" ${manageDigCat === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}
-                    </select>
-                    <select onchange="manageDigSort=this.value; renderPage()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold">
-                        <option value="code_asc" ${manageDigSort === 'code_asc' ? 'selected' : ''}>Urut: Kode (A–Z)</option>
-                        <option value="code_desc" ${manageDigSort === 'code_desc' ? 'selected' : ''}>Urut: Kode (Z–A)</option>
-                        <option value="name_asc" ${manageDigSort === 'name_asc' ? 'selected' : ''}>Urut: Nama (A–Z)</option>
-                        <option value="name_desc" ${manageDigSort === 'name_desc' ? 'selected' : ''}>Urut: Nama (Z–A)</option>
-                        <option value="cat_asc" ${manageDigSort === 'cat_asc' ? 'selected' : ''}>Urut: Kategori</option>
-                        <option value="price_asc" ${manageDigSort === 'price_asc' ? 'selected' : ''}>Urut: Harga Termurah</option>
-                        <option value="price_desc" ${manageDigSort === 'price_desc' ? 'selected' : ''}>Urut: Harga Termahal</option>
-                    </select>
-                    <input id="manageDigSearchInput" type="text" value="${manageDigSearch}" oninput="onManageDigSearch(this.value)" placeholder="Cari kode atau nama produk..." class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs flex-1 min-w-[200px]">
-                </div>
-
-                <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
-                    <table class="w-full text-left text-xs">
-                        <thead class="bg-slate-50 text-slate-500 uppercase">
-                            <tr>
-                                <th class="p-4">Kode</th>
-                                <th class="p-4">Nama Produk</th>
-                                <th class="p-4">Kategori</th>
-                                <th class="p-4">Harga Jual</th>
-                                <th class="p-4 text-center">Status</th>
-                                <th class="p-4 text-right">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            ${list.slice(0, 100).map(p => {
-                                const cName = DIGITAL_CATEGORIES.find(c => c.id === p.cat)?.name || p.cat;
-                                const vis = p.visible !== false;
-                                return `<tr>
-                                    <td class="p-4 font-extrabold">${p.code}</td>
-                                    <td class="p-4 font-bold text-slate-800">${p.name}</td>
-                                    <td class="p-4 text-slate-500">${cName}</td>
-                                    <td class="p-4 font-extrabold text-indigo-600">${rupiah(p.sellPrice)}</td>
-                                    <td class="p-4 text-center">
-                                        <button onclick="toggleDigitalVis('${p.code}')" class="px-3 py-1 rounded-full text-[10px] font-extrabold ${vis ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${vis ? 'TAMPIL' : 'SEMBUNYI'}</button>
-                                    </td>
-                                    <td class="p-4 text-right space-x-2 whitespace-nowrap">
-                                        <button onclick="openEditDigitalPrice('${p.code}')" class="text-indigo-600 font-bold hover:underline">Ubah Harga</button>
-                                        <button onclick="deleteDigital('${p.code}')" class="text-rose-500 font-bold hover:underline">Hapus</button>
-                                    </td>
-                                </tr>`;
-                            }).join('')}
-                        </tbody>
-                    </table>
                 </div>
             `;
         }
 
-        function toggleDigitalVis(code) {
-            const p = db.digitalProducts.find(x => x.code === code);
-            if (p) p.visible = p.visible === false;
+        function sendChatMessage(e, threadUserId) {
+            e.preventDefault();
+            const input = document.getElementById('chatInput');
+            const text = (input ? input.value : '').trim();
+            if (!text) return;
+            db.chats = db.chats || [];
+            db.chats.push({
+                id: 'c_' + Date.now(),
+                threadUserId,
+                senderId: currentUser.id,
+                senderName: currentUser.name,
+                senderRole: currentUser.role,
+                text,
+                time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+            });
             saveDB();
             renderPage();
         }
@@ -1899,17 +1988,6 @@
                         <button type="button" onclick="openAdminDepositModal()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs">Deposit Saldo ke Server H2H</button>
                     </form>
                 </div>
-
-                <div class="max-w-xl bg-white p-6 rounded-3xl border border-slate-200 space-y-3">
-                    <h3 class="font-extrabold text-base text-slate-800">Sinkronisasi Database Online (Multi-Perangkat)</h3>
-                    <p class="text-xs text-slate-500">Hubungkan ke file <b>kasirpro-sync.php</b> di hosting Anda agar akun Mitra/Kasir, stok, dan transaksi sama di semua HP/laptop.</p>
-                    <input id="syncUrlInput" type="url" value="${c.syncUrl}" placeholder="https://domainanda.com/kasirpro-sync.php" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
-                    <div class="flex flex-wrap gap-2">
-                        <button onclick="saveSyncUrl()" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">Simpan URL</button>
-                        <button onclick="pushToCloudManual()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Kirim Data ke Server</button>
-                        <button onclick="pullFromCloud(false).then(()=>renderPage())" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Tarik Data dari Server</button>
-                    </div>
-                </div>
             `;
         }
 
@@ -2316,6 +2394,9 @@
             const user = db.users.find(u => u.username.toLowerCase() === username && u.password === password);
             if (!user) {
                 return showToast('Username atau password salah!', 'error');
+            }
+            if (user.suspended) {
+                return showToast('Akun Anda sedang dibekukan oleh Super Admin. Silakan hubungi Admin.', 'error');
             }
             currentUser = user;
             localStorage.setItem(SESSION_KEY, JSON.stringify({ id: user.id }));
