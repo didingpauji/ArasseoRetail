@@ -255,7 +255,9 @@
                     userId: '',
                     apiKey: '',
                     apiSecret: '',
-                    proxyUrl: 'https://arasseo.my.id/portalpulsa-proxy.php',
+                    proxyUrl: '',
+                    customEndpoint: '',
+                    customMethod: 'POST',
                     globalMarkup: 500,
                     liveBalance: 0
                 },
@@ -1621,39 +1623,78 @@
 
         async function syncDigitalFromServer() {
             const c = db.apiConfig;
-            if (!c.proxyUrl || !c.userId || !c.apiKey || !c.apiSecret) {
-                return showToast('Lengkapi User ID, API Key, API Secret & URL Proxy di menu Pengaturan API H2H dulu.', 'error');
+            if (!c.proxyUrl && !c.customEndpoint) {
+                return showToast('Lengkapi URL Proxy / Endpoint di menu Pengaturan API H2H dulu.', 'error');
             }
             showToast('Menghubungi server untuk menarik daftar produk...', 'info');
             try {
-                const res = await fetch(c.proxyUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        userId: c.userId,
-                        key: c.apiKey,
-                        secret: c.apiSecret,
-                        payload: { inquiry: 'HARGA', code: 'PULSA' }
-                    })
-                });
-                const data = await res.json();
-                if (data && Array.isArray(data.message)) {
+                let res;
+                if (c.provider === 'server_b') {
+                    // Format Query URL (GET) — cocok untuk OkeConnect & sejenisnya
+                    const params = new URLSearchParams({
+                        memberID: c.userId,
+                        pin: c.apiKey,
+                        password: c.apiSecret,
+                        action: 'pricelist'
+                    });
+                    res = await fetch(`${c.proxyUrl}?${params.toString()}`);
+                } else if (c.provider === 'custom') {
+                    // Format Kustom REST JSON (Digiflazz / VIP Reseller / lainnya)
+                    const url = c.customEndpoint || c.proxyUrl;
+                    if (c.customMethod === 'GET') {
+                        res = await fetch(url);
+                    } else {
+                        res = await fetch(url, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                username: c.userId,
+                                apiKey: c.apiKey,
+                                secret: c.apiSecret,
+                                action: 'pricelist'
+                            })
+                        });
+                    }
+                } else {
+                    // Default Server A (Header + JSON POST) — cocok untuk PortalPulsa
+                    res = await fetch(c.proxyUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            userId: c.userId,
+                            key: c.apiKey,
+                            secret: c.apiSecret,
+                            payload: { inquiry: 'HARGA', code: 'PULSA' }
+                        })
+                    });
+                }
+
+                const text = await res.text();
+                let data = null;
+                try { data = JSON.parse(text); } catch (_) { data = null; }
+
+                const items = Array.isArray(data)
+                    ? data
+                    : (data && Array.isArray(data.message) ? data.message : (data && Array.isArray(data.data) ? data.data : []));
+
+                if (items.length) {
                     let added = 0;
-                    data.message.forEach(item => {
-                        const code = (item.code || '').toUpperCase();
+                    items.forEach(item => {
+                        const code = (item.code || item.buyer_sku_code || item.kode || '').toUpperCase();
                         if (!code) return;
-                        const desc = item.description || code;
+                        const desc = item.description || item.product_name || item.nama || code;
+                        const price = Number(item.price || item.harga || 0);
                         const detectedCat = detectDigitalCategory(code, desc);
                         const exist = db.digitalProducts.find(x => x.code === code);
                         if (exist) {
-                            if (item.price) exist.basePrice = Number(item.price);
+                            if (price) exist.basePrice = price;
                             exist.cat = detectedCat;
                         } else {
                             db.digitalProducts.push({
                                 code,
                                 cat: detectedCat,
                                 name: desc,
-                                basePrice: Number(item.price || 0),
+                                basePrice: price,
                                 enabled: true
                             });
                             added++;
@@ -1662,6 +1703,8 @@
                     saveDB();
                     renderPage();
                     showToast(`Sinkronisasi selesai! ${added} produk baru ditambahkan & kategori dirapikan.`);
+                } else {
+                    showToast('Server merespons, namun format daftar produk kosong/tidak dikenali.', 'info');
                 }
             } catch (e) {
                 showToast('Gagal menghubungi proxy server. Periksa koneksi & konfigurasi API.', 'error');
@@ -1670,28 +1713,59 @@
 
         function renderAPISettings() {
             const c = db.apiConfig;
+            const prov = c.provider || 'server_a';
+            const uidLabel = prov === 'server_b' ? 'Member ID' : (prov === 'custom' ? 'Username / Member ID' : 'User ID');
+            const keyLabel = prov === 'server_b' ? 'PIN Transaksi' : 'API Key / Token';
+            const secLabel = prov === 'server_b' ? 'Password' : 'API Secret / Signature';
+
             return `
                 <div class="max-w-xl bg-white p-6 rounded-3xl border border-slate-200 space-y-4">
-                    <h3 class="font-extrabold text-lg text-slate-900">Konfigurasi Server API H2H (Khusus Super Admin)</h3>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-500 mb-1">User ID</label>
-                        <input id="apiUid" type="text" value="${c.userId}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
+                        <h3 class="font-extrabold text-lg text-slate-900">Konfigurasi Server API H2H (Khusus Super Admin)</h3>
+                        <p class="text-xs text-slate-500 mt-1">Pilih format integrasi sesuai provider server H2H yang Anda gunakan.</p>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-500 mb-1">API Key</label>
-                        <input id="apiKey" type="text" value="${c.apiKey}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Provider / Format API</label>
+                        <select id="apiProvider" onchange="db.apiConfig.provider=this.value; renderPage();" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-slate-50">
+                            <option value="server_a" ${prov === 'server_a' ? 'selected' : ''}>Server A — Header &amp; JSON POST (contoh: PortalPulsa)</option>
+                            <option value="server_b" ${prov === 'server_b' ? 'selected' : ''}>Server B — Query URL GET (contoh: OkeConnect)</option>
+                            <option value="custom" ${prov === 'custom' ? 'selected' : ''}>Provider Lain / Kustom REST API (Digiflazz, VIP, dll)</option>
+                        </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-500 mb-1">API Secret</label>
-                        <input id="apiSecret" type="password" value="${c.apiSecret}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">${uidLabel}</label>
+                        <input id="apiUid" type="text" value="${c.userId || ''}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">${keyLabel}</label>
+                        <input id="apiKey" type="text" value="${c.apiKey || ''}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">${secLabel}</label>
+                        <input id="apiSecret" type="password" value="${c.apiSecret || ''}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-500 mb-1">URL Proxy Hosting</label>
-                        <input id="apiProxy" type="text" value="${c.proxyUrl}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
+                        <input id="apiProxy" type="text" value="${c.proxyUrl || ''}" placeholder="https://domainanda.com/proxy.php" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
                     </div>
+                    ${prov === 'custom' ? `
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="col-span-2">
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Endpoint Kustom (Opsional)</label>
+                                <input id="apiCustomEndpoint" type="text" value="${c.customEndpoint || ''}" placeholder="https://domain.com/api/proxy.php" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Metode</label>
+                                <select id="apiCustomMethod" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-slate-50">
+                                    <option value="POST" ${(c.customMethod || 'POST') === 'POST' ? 'selected' : ''}>POST</option>
+                                    <option value="GET" ${c.customMethod === 'GET' ? 'selected' : ''}>GET</option>
+                                </select>
+                            </div>
+                        </div>
+                    ` : ''}
                     <div>
                         <label class="block text-xs font-semibold text-slate-500 mb-1">Markup Global dari Harga Asli Server (Rp)</label>
-                        <input id="apiMarkup" type="number" value="${c.globalMarkup}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold">
+                        <input id="apiMarkup" type="number" value="${c.globalMarkup || 0}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold">
                     </div>
                     <button onclick="saveAPIConfig()" class="w-full py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm">Simpan Konfigurasi</button>
                 </div>
@@ -1699,10 +1773,16 @@
         }
 
         function saveAPIConfig() {
+            const provEl = document.getElementById('apiProvider');
+            if (provEl) db.apiConfig.provider = provEl.value;
             db.apiConfig.userId = document.getElementById('apiUid').value.trim();
             db.apiConfig.apiKey = document.getElementById('apiKey').value.trim();
             db.apiConfig.apiSecret = document.getElementById('apiSecret').value.trim();
             db.apiConfig.proxyUrl = document.getElementById('apiProxy').value.trim();
+            const ce = document.getElementById('apiCustomEndpoint');
+            const cm = document.getElementById('apiCustomMethod');
+            if (ce) db.apiConfig.customEndpoint = ce.value.trim();
+            if (cm) db.apiConfig.customMethod = cm.value;
             db.apiConfig.globalMarkup = Number(document.getElementById('apiMarkup').value || 0);
             saveDB();
             showToast('Konfigurasi API & Markup Global disimpan!');
