@@ -211,9 +211,9 @@
                     { id: 'b3', name: 'SURGACELL SRIBASUKI', ownerId: 'u_mitra' }
                 ],
                 users: [
-                    { id: 'u_admin', name: 'Super Admin', username: 'admin', password: '123', role: 'admin', branchId: 'all', balance: 0, phone: '082269363656', ownerId: 'u_admin' },
-                    { id: 'u_mitra', name: 'Mitra', username: 'mitra', password: '123', role: 'mitra', branchId: 'all', balance: 150000, phone: '081200000001', ownerId: 'u_mitra' },
-                    { id: 'u_kasir1', name: 'Kasir Cempaka', username: 'kasir1', password: '123', role: 'kasir', branchId: 'b1', balance: 0, phone: '', ownerId: 'u_mitra' }
+                    { id: 'u_admin', name: 'Super Admin', username: 'admin', password: '123', pin: '1234', role: 'admin', branchId: 'all', balance: 0, phone: '082269363656', ownerId: 'u_admin' },
+                    { id: 'u_mitra', name: 'Mitra', username: 'mitra', password: '123', pin: '1234', role: 'mitra', branchId: 'all', balance: 150000, phone: '081200000001', ownerId: 'u_mitra' },
+                    { id: 'u_kasir1', name: 'Kasir Cempaka', username: 'kasir1', password: '123', pin: '1234', role: 'kasir', branchId: 'b1', balance: 0, phone: '', ownerId: 'u_mitra' }
                 ],
                 products: [
                     { id: 'p1', sku: 'MN01', name: 'Kopi Susu Aren', category: 'Minuman', price: 18000, stocks: { b1: 50, b2: 20, b3: 10 }, ownerId: 'u_mitra' },
@@ -300,10 +300,155 @@
         let manageDigCat = 'all';
         let manageDigSort = 'code_asc';
         let showPasswords = {};
+        let showPins = {};
         let cart = [];
 
-        async function submitDigitalTx(code) {
+        function openConfirmDigitalTx(code) {
             const target = (document.getElementById('digTarget').value || '').trim();
+            if (!target) return showToast('Masukkan nomor tujuan terlebih dahulu!', 'error');
+            const dp = db.digitalProducts.find(p => p.code === code);
+            if (!dp) return showToast('Pilih produk terlebih dahulu!', 'error');
+
+            const liveUser = db.users.find(u => u.id === currentUser.id) || currentUser;
+            if (liveUser.role === 'mitra' && (liveUser.balance || 0) < dp.sellPrice) {
+                return showToast('Saldo Mitra tidak mencukupi. Silakan Deposit Saldo!', 'error');
+            }
+
+            openModal('Konfirmasi & PIN Transaksi', `
+                <form onsubmit="confirmAndSubmitDigitalTx(event, '${code}', '${target}')" class="space-y-4 text-xs">
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+                        <div class="flex justify-between"><span class="text-slate-500">Nama Pengguna</span><b class="text-slate-800">${liveUser.name} (@${liveUser.username})</b></div>
+                        <div class="flex justify-between"><span class="text-slate-500">Produk</span><b class="text-indigo-600">${dp.code} — ${dp.name}</b></div>
+                        <div class="flex justify-between items-center gap-2">
+                            <span class="text-slate-500">Nomor Tujuan</span>
+                            <div class="flex items-center gap-2">
+                                <b class="font-mono text-slate-800">${target}</b>
+                                <button type="button" id="btnCheckRecipient" onclick="checkRecipientName('${code}', '${target}')" class="px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-700 font-extrabold text-[10px] transition">Cek Nama Penerima</button>
+                            </div>
+                        </div>
+                        <div id="recipientNameResult" class="hidden flex justify-between items-center pt-1">
+                            <span class="text-slate-500">Nama Penerima</span>
+                            <b id="recipientNameText" class="text-emerald-700 text-right"></b>
+                        </div>
+                        <div class="flex justify-between pt-2 border-t border-slate-200 text-sm"><span>Total Bayar</span><b class="text-emerald-600">${rupiah(dp.sellPrice)}</b></div>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 mb-1">Masukkan PIN Transaksi</label>
+                        <input id="txPinInput" type="password" inputmode="numeric" required placeholder="Default: 1234" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold tracking-widest text-center focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs">Verifikasi PIN & Kirim Transaksi</button>
+                </form>
+            `);
+        }
+
+        async function confirmAndSubmitDigitalTx(e, code, target) {
+            e.preventDefault();
+            const inputPin = (document.getElementById('txPinInput').value || '').trim();
+            const liveUser = db.users.find(u => u.id === currentUser.id) || currentUser;
+            const userPin = liveUser.pin || '1234';
+            if (inputPin !== userPin) {
+                return showToast('PIN Transaksi salah! Silakan cek kembali.', 'error');
+            }
+            closeModal();
+            await submitDigitalTx(code, target);
+        }
+
+        async function checkRecipientName(code, target) {
+            const btn = document.getElementById('btnCheckRecipient');
+            const resBox = document.getElementById('recipientNameResult');
+            const resText = document.getElementById('recipientNameText');
+            const cfg = db.apiConfig;
+
+            if (!cfg.proxyUrl || !cfg.userId || !cfg.key || !cfg.secret) {
+                return showToast('Lengkapi konfigurasi API di Pengaturan API H2H untuk cek nama!', 'error');
+            }
+
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Mengecek...';
+            }
+            if (resBox) resBox.classList.remove('hidden');
+            if (resText) {
+                resText.className = 'text-slate-500 text-right font-semibold';
+                resText.textContent = 'Menghubungi server...';
+            }
+
+            try {
+                const dp = db.digitalProducts.find(p => p.code === code);
+                const label = ((dp ? dp.name : '') + ' ' + code).toLowerCase();
+                const isPLN = dp && dp.cat === 'pln';
+
+                // Siapkan daftar kode percobaan untuk PLN & E-Wallet
+                let payloads = [];
+                if (isPLN) {
+                    payloads.push({ inquiry: 'PLN', code: code, idcust: target });
+                } else {
+                    payloads.push({ inquiry: 'C', code: code, phone: target, idcust: target });
+                    if (/dana/.test(label)) {
+                        payloads.push({ inquiry: 'C', code: 'CEKDANA', phone: target, idcust: target });
+                        payloads.push({ inquiry: 'C', code: 'DN', phone: target, idcust: target });
+                    } else if (/ovo/.test(label)) {
+                        payloads.push({ inquiry: 'C', code: 'CEKOVO', phone: target, idcust: target });
+                        payloads.push({ inquiry: 'C', code: 'OVO', phone: target, idcust: target });
+                    } else if (/gopay|go-pay/.test(label)) {
+                        payloads.push({ inquiry: 'C', code: 'CEKGOPAY', phone: target, idcust: target });
+                        payloads.push({ inquiry: 'C', code: 'GP', phone: target, idcust: target });
+                    } else if (/shopee|spay/.test(label)) {
+                        payloads.push({ inquiry: 'C', code: 'CEKSHOPEE', phone: target, idcust: target });
+                        payloads.push({ inquiry: 'C', code: 'SHP', phone: target, idcust: target });
+                    } else if (/linkaja/.test(label)) {
+                        payloads.push({ inquiry: 'C', code: 'CEKLINKAJA', phone: target, idcust: target });
+                        payloads.push({ inquiry: 'C', code: 'LA', phone: target, idcust: target });
+                    }
+                }
+
+                let foundName = null;
+                let lastMessage = '';
+
+                for (const payload of payloads) {
+                    const res = await fetch(cfg.proxyUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            userId: cfg.userId,
+                            key: cfg.key,
+                            secret: cfg.secret,
+                            payload
+                        })
+                    });
+                    const data = await res.json();
+                    const candidate = data && (data.nama || data.name || data.customer_name);
+                    if (data && data.result === 'success' && (candidate || data.message)) {
+                        foundName = String(candidate || data.message);
+                        break;
+                    }
+                    if (data && data.message) {
+                        lastMessage = String(data.message);
+                    }
+                }
+
+                if (foundName) {
+                    resText.className = 'text-emerald-700 text-right font-extrabold';
+                    resText.textContent = foundName;
+                } else {
+                    resText.className = 'text-rose-600 text-right font-bold';
+                    resText.textContent = lastMessage || 'Produk ini belum mendukung cek nama dari server PortalPulsa.';
+                }
+            } catch (err) {
+                if (resText) {
+                    resText.className = 'text-rose-600 text-right font-bold';
+                    resText.textContent = 'Gagal menghubungi server proxy.';
+                }
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = 'Cek Nama Penerima';
+                }
+            }
+        }
+
+        async function submitDigitalTx(code, passedTarget) {
+            const target = (passedTarget || (document.getElementById('digTarget') ? document.getElementById('digTarget').value : '') || '').trim();
             if (!target) return showToast('Masukkan nomor tujuan terlebih dahulu!', 'error');
             const dp = db.digitalProducts.find(p => p.code === code);
             if (!dp) return showToast('Pilih produk terlebih dahulu!', 'error');
@@ -346,6 +491,7 @@
                     if (liveUser && liveUser.role === 'mitra') {
                         liveUser.balance -= dp.sellPrice;
                     }
+                    const refSn = data.sn || data.trxid || data.ref_id || data.refid || trxId;
                     db.digitalTx.unshift({
                         id: trxId,
                         date: new Date().toLocaleString('id-ID'),
@@ -355,8 +501,10 @@
                         price: dp.sellPrice,
                         userId: currentUser.id,
                         userName: currentUser.name,
+                        ownerId: currentUser.ownerId || currentUser.id,
                         status: 'SUKSES',
-                        note: data.message || ''
+                        sn: String(refSn),
+                        note: data.message || 'Transaksi berhasil diproses oleh server.'
                     });
                     saveDB();
                     renderPage();
@@ -800,7 +948,7 @@
                                 <div class="text-xl font-extrabold text-indigo-700 mt-1">${rupiah(selected.sellPrice)}</div>
                             </div>
                         ` : ''}
-                        <button onclick="submitDigitalTx('${selected ? selected.code : ''}')" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs">Kirim Transaksi Sekarang</button>
+                        <button onclick="openConfirmDigitalTx('${selected ? selected.code : ''}')" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs">Kirim Transaksi Sekarang</button>
                     </div>
                 </div>
             `;
@@ -1138,6 +1286,7 @@
                                 <th class="p-4">Level</th>
                                 <th class="p-4">Cabang</th>
                                 <th class="p-4">Sandi</th>
+                                <th class="p-4">PIN Trx</th>
                                 <th class="p-4">Saldo</th>
                                 <th class="p-4 text-right">Aksi</th>
                             </tr>
@@ -1146,6 +1295,8 @@
                             ${list.map(u => {
                                 const bName = u.branchId === 'all' ? 'Semua Cabang' : (db.branches.find(b => b.id === u.branchId)?.name || '-');
                                 const vis = showPasswords[u.id];
+                                const pinVis = showPins[u.id];
+                                const userPin = u.pin || '1234';
                                 const isFrozen = u.suspended === true;
                                 return `<tr class="${isFrozen ? 'bg-rose-50/40' : ''}">
                                     <td class="p-4">
@@ -1158,12 +1309,17 @@
                                         <span class="font-mono font-bold">${vis ? u.password : '•••••'}</span>
                                         <button onclick="showPasswords['${u.id}']=!showPasswords['${u.id}']; renderPage()" class="ml-1 text-indigo-600 font-bold text-[10px] hover:underline">${vis ? 'Tutup' : 'Lihat'}</button>
                                     </td>
+                                    <td class="p-4">
+                                        <span class="font-mono font-bold">${pinVis ? userPin : '••••'}</span>
+                                        <button onclick="showPins['${u.id}']=!showPins['${u.id}']; renderPage()" class="ml-1 text-indigo-600 font-bold text-[10px] hover:underline">${pinVis ? 'Tutup' : 'Lihat'}</button>
+                                    </td>
                                     <td class="p-4 font-extrabold text-emerald-600">${u.role === 'mitra' ? rupiah(u.balance) : '-'}</td>
                                     <td class="p-4 text-right space-x-2 whitespace-nowrap">
                                         ${u.role === 'kasir' ? `<button onclick="openChangeBranchModal('${u.id}')" class="text-indigo-600 font-bold hover:underline">Ubah Cabang</button>` : ''}
                                         ${currentUser.role === 'admin' && u.role === 'mitra' ? `<button onclick="openAddBalanceModal('${u.id}')" class="text-emerald-600 font-bold hover:underline">+Saldo</button>` : ''}
                                         ${currentUser.role === 'admin' ? `<button onclick="toggleFreezeUser('${u.id}')" class="${isFrozen ? 'text-emerald-600' : 'text-rose-600'} font-bold hover:underline">${isFrozen ? 'Aktifkan' : 'Bekukan'}</button>` : ''}
                                         <button onclick="openResetPassModal('${u.id}')" class="text-amber-600 font-bold hover:underline">Reset Sandi</button>
+                                        <button onclick="openResetPinModal('${u.id}')" class="text-sky-600 font-bold hover:underline">Reset PIN</button>
                                         <button onclick="deleteUser('${u.id}')" class="text-rose-500 font-bold hover:underline">Hapus</button>
                                     </td>
                                 </tr>`;
@@ -1172,6 +1328,27 @@
                     </table>
                 </div>
             `;
+        }
+
+        function openResetPinModal(userId) {
+            const u = db.users.find(x => x.id === userId);
+            if (!u) return;
+            openModal(`Reset PIN Transaksi: ${u.name}`, `
+                <form onsubmit="saveResetPin(event, '${userId}')" class="space-y-3">
+                    <input id="rpinInput" type="text" inputmode="numeric" required value="${u.pin || '1234'}" placeholder="PIN Transaksi Baru" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold">
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 text-white font-bold text-xs">Simpan PIN Baru</button>
+                </form>
+            `);
+        }
+
+        function saveResetPin(e, userId) {
+            e.preventDefault();
+            const u = db.users.find(x => x.id === userId);
+            if (u) u.pin = document.getElementById('rpinInput').value.trim();
+            saveDB();
+            closeModal();
+            renderPage();
+            showToast('PIN Transaksi berhasil direset!', 'success');
         }
 
         function openAddUserModal() {
@@ -1402,6 +1579,80 @@
             renderPage();
         }
 
+        // ======================== 7. KELOLA PRODUK DIGITAL ========================
+        function renderManageDigital() {
+            const q = manageDigSearch.trim().toLowerCase();
+            let list = db.digitalProducts.filter(p => {
+                const matchCat = manageDigCat === 'all' || p.cat === manageDigCat;
+                const matchQ = !q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q);
+                return matchCat && matchQ;
+            });
+
+            if (manageDigSort === 'code_asc') list.sort((a, b) => a.code.localeCompare(b.code));
+            else if (manageDigSort === 'name_asc') list.sort((a, b) => a.name.localeCompare(b.name));
+            else if (manageDigSort === 'price_asc') list.sort((a, b) => a.sellPrice - b.sellPrice);
+            else if (manageDigSort === 'price_desc') list.sort((a, b) => b.sellPrice - a.sellPrice);
+
+            return `
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="text-xs text-slate-500">Total Produk Digital: <b class="text-slate-800">${db.digitalProducts.length}</b> (Ditampilkan: ${list.length})</div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="syncDigitalFromServer()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Sinkron dari Server</button>
+                        <button onclick="autoCategorizeAll()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">Rapikan Kategori Otomatis</button>
+                        <button onclick="openAddDigitalModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">+ Tambah Produk</button>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 rounded-3xl border border-slate-200 flex flex-wrap gap-3 items-center">
+                    <input id="manageDigSearchInput" type="text" value="${manageDigSearch}" oninput="onManageDigSearch(this.value)" placeholder="Cari kode atau nama produk..." class="flex-1 min-w-[200px] px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <select onchange="manageDigCat=this.value; renderPage()" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold">
+                        <option value="all" ${manageDigCat === 'all' ? 'selected' : ''}>Semua Kategori</option>
+                        ${DIGITAL_CATEGORIES.map(c => `<option value="${c.id}" ${manageDigCat === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}
+                    </select>
+                    <select onchange="manageDigSort=this.value; renderPage()" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold">
+                        <option value="code_asc" ${manageDigSort === 'code_asc' ? 'selected' : ''}>Urut: Kode (A-Z)</option>
+                        <option value="name_asc" ${manageDigSort === 'name_asc' ? 'selected' : ''}>Urut: Nama (A-Z)</option>
+                        <option value="price_asc" ${manageDigSort === 'price_asc' ? 'selected' : ''}>Urut: Harga Termurah</option>
+                        <option value="price_desc" ${manageDigSort === 'price_desc' ? 'selected' : ''}>Urut: Harga Termahal</option>
+                    </select>
+                </div>
+
+                <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 text-slate-500 uppercase">
+                            <tr>
+                                <th class="p-4">Kode</th>
+                                <th class="p-4">Nama Produk</th>
+                                <th class="p-4">Kategori</th>
+                                <th class="p-4">Harga Modal</th>
+                                <th class="p-4">Harga Jual</th>
+                                <th class="p-4 text-center">Tampil</th>
+                                <th class="p-4 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            ${list.length === 0 ? `<tr><td colspan="7" class="p-6 text-center text-slate-400">Tidak ada produk yang cocok.</td></tr>` : list.map(p => `
+                                <tr class="${p.visible === false ? 'opacity-50 bg-slate-50' : ''}">
+                                    <td class="p-4 font-extrabold text-slate-700">${p.code}</td>
+                                    <td class="p-4 font-bold text-slate-800">${p.name}</td>
+                                    <td class="p-4 text-slate-500">${(DIGITAL_CATEGORIES.find(c => c.id === p.cat) || {}).name || p.cat}</td>
+                                    <td class="p-4 text-slate-500">${rupiah(p.basePrice)}</td>
+                                    <td class="p-4 font-extrabold text-indigo-600">${rupiah(p.sellPrice)}</td>
+                                    <td class="p-4 text-center">
+                                        <input type="checkbox" ${p.visible !== false ? 'checked' : ''} onchange="const x=db.digitalProducts.find(i=>i.code==='${p.code}'); if(x){x.visible=this.checked; saveDB(); renderPage();}" class="w-4 h-4 accent-indigo-600 cursor-pointer">
+                                    </td>
+                                    <td class="p-4 text-right space-x-2 whitespace-nowrap">
+                                        <button onclick="openEditDigitalPrice('${p.code}')" class="text-indigo-600 font-bold hover:underline">Ubah Harga</button>
+                                        <button onclick="deleteDigital('${p.code}')" class="text-rose-500 font-bold hover:underline">Hapus</button>
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
         function autoCategorizeAll() {
             db.digitalProducts.forEach(p => { p.cat = detectDigitalCategory(p.name, p.code); });
             saveDB();
@@ -1483,16 +1734,25 @@
 
         // ======================== 8. LAPORAN ========================
         function renderReports() {
-            const visibleSales = currentUser.role === 'kasir'
-                ? (db.sales || []).filter(s => s.userId === currentUser.id)
-                : (db.sales || []);
+            const myCashierIds = db.users
+                .filter(u => u.role === 'kasir' && u.ownerId === currentUser.id)
+                .map(u => u.id);
+
+            const visibleSales = currentUser.role === 'admin'
+                ? (db.sales || [])
+                : currentUser.role === 'mitra'
+                ? (db.sales || []).filter(s => s.userId === currentUser.id || myCashierIds.includes(s.userId))
+                : (db.sales || []).filter(s => s.userId === currentUser.id);
+
             const activeSales = visibleSales.filter(s => s.status !== 'cancelled');
             const totalOmzet = activeSales.reduce((s, x) => s + Number(x.total || 0), 0);
             const pendingCancels = visibleSales.filter(s => s.status === 'cancel_requested').length;
 
-            const visibleDigital = currentUser.role === 'kasir'
-                ? (db.digitalTx || []).filter(d => d.userId === currentUser.id)
-                : (db.digitalTx || []);
+            const visibleDigital = currentUser.role === 'admin'
+                ? (db.digitalTx || [])
+                : currentUser.role === 'mitra'
+                ? (db.digitalTx || []).filter(d => d.userId === currentUser.id || myCashierIds.includes(d.userId))
+                : (db.digitalTx || []).filter(d => d.userId === currentUser.id);
             const totalDigital = visibleDigital.reduce((s, x) => s + Number(x.price || 0), 0);
 
             return `
@@ -1571,10 +1831,11 @@
                                 <th class="p-4">Oleh</th>
                                 <th class="p-4">Status</th>
                                 <th class="p-4 text-right">Nominal</th>
+                                <th class="p-4 text-right">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            ${visibleDigital.length === 0 ? `<tr><td colspan="6" class="p-6 text-center text-slate-400">Belum ada transaksi PPOB.</td></tr>` : visibleDigital.map(d => `
+                            ${visibleDigital.length === 0 ? `<tr><td colspan="7" class="p-6 text-center text-slate-400">Belum ada transaksi PPOB.</td></tr>` : visibleDigital.map(d => `
                                 <tr>
                                     <td class="p-4">
                                         <div class="font-extrabold text-slate-800">${d.id}</div>
@@ -1588,6 +1849,9 @@
                                     <td class="p-4 font-semibold">${d.userName || '-'}</td>
                                     <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700">${d.status || 'SUKSES'}</span></td>
                                     <td class="p-4 text-right font-extrabold text-emerald-600">${rupiah(d.price)}</td>
+                                    <td class="p-4 text-right whitespace-nowrap">
+                                        <button onclick="openDigitalReceiptModal('${d.id}')" class="text-indigo-600 font-bold hover:underline">Lihat Nota</button>
+                                    </td>
                                 </tr>
                             `).join('')}
                         </tbody>
@@ -1596,215 +1860,33 @@
             `;
         }
 
-        // ======================== 8B. RIWAYAT SALDO KASIR & KAS MASUK/KELUAR ========================
-        function renderCashHistory() {
-            const shifts = currentUser.role === 'kasir'
-                ? (db.cashShifts || []).filter(sh => sh.userId === currentUser.id)
-                : (db.cashShifts || []);
-            const mutations = currentUser.role === 'kasir'
-                ? (db.cashMutations || []).filter(m => m.userId === currentUser.id)
-                : (db.cashMutations || []);
-            const totalIn = mutations.filter(m => m.type === 'in').reduce((s, x) => s + Number(x.amount || 0), 0);
-            const totalOut = mutations.filter(m => m.type === 'out').reduce((s, x) => s + Number(x.amount || 0), 0);
-
-            const activeCashCard = currentUser.role === 'kasir' ? (() => {
-                const shift = (db.activeShifts && db.activeShifts[currentUser.id]) || null;
-                const openCash = shift ? Number(shift.openingCash || 0) : 0;
-                const cashSales = (db.sales || [])
-                    .filter(s => s.userId === currentUser.id && s.status !== 'cancelled' && s.method === 'Tunai' && (!shift || !s.shiftId || s.shiftId === shift.id))
-                    .reduce((sum, x) => sum + Number(x.total || 0), 0);
-                const mutIn = (db.cashMutations || [])
-                    .filter(m => m.userId === currentUser.id && m.type === 'in' && (!shift || !m.shiftId || m.shiftId === shift.id))
-                    .reduce((sum, x) => sum + Number(x.amount || 0), 0);
-                const mutOut = (db.cashMutations || [])
-                    .filter(m => m.userId === currentUser.id && m.type === 'out' && (!shift || !m.shiftId || m.shiftId === shift.id))
-                    .reduce((sum, x) => sum + Number(x.amount || 0), 0);
-                const expectedCash = openCash + cashSales + mutIn - mutOut;
-                return `
-                <div class="bg-gradient-to-r from-emerald-600 to-teal-600 rounded-3xl p-5 text-white flex flex-wrap items-center justify-between gap-4 shadow-lg shadow-emerald-200">
-                    <div class="space-y-1">
-                        <div class="text-xs text-emerald-100 font-semibold">Saldo Laci Kasir (Shift Aktif)</div>
-                        <div class="text-3xl font-extrabold">${rupiah(expectedCash)}</div>
-                        <div class="text-[11px] text-emerald-100 flex flex-wrap gap-3">
-                            <span>Modal Awal: <b>${rupiah(openCash)}</b></span>
-                            <span>Penjualan Tunai: <b>${rupiah(cashSales)}</b></span>
-                            ${mutIn > 0 ? `<span>Kas Masuk: <b>+${rupiah(mutIn)}</b></span>` : ''}
-                            ${mutOut > 0 ? `<span>Kas Keluar: <b>-${rupiah(mutOut)}</b></span>` : ''}
-                        </div>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <button onclick="openSetModalAwal()" class="px-3.5 py-2.5 rounded-xl bg-white/20 text-white font-extrabold text-xs hover:bg-white/30 flex items-center gap-1.5"><i data-lucide="wallet" class="w-3.5 h-3.5"></i> Atur Modal Awal</button>
-                    </div>
-                </div>
-                `;
-            })() : '';
-
-            return `
-                ${activeCashCard}
-                <div class="bg-white p-5 rounded-3xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <div class="font-extrabold text-sm text-slate-800">Riwayat Saldo & Mutasi Kas Laci</div>
-                        <div class="text-xs text-slate-500">Catat pemasukan/pengeluaran manual di laci kasir lengkap dengan keterangannya.</div>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <button onclick="openCashMutationModal('in')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">+ Pemasukan Manual</button>
-                        <button onclick="openCashMutationModal('out')" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold">- Pengeluaran Manual</button>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div class="bg-white p-5 rounded-3xl border border-slate-200">
-                        <div class="text-xs text-slate-500 font-bold">Total Pemasukan Manual</div>
-                        <div class="text-2xl font-extrabold text-emerald-600 mt-1">${rupiah(totalIn)}</div>
-                    </div>
-                    <div class="bg-white p-5 rounded-3xl border border-slate-200">
-                        <div class="text-xs text-slate-500 font-bold">Total Pengeluaran Manual</div>
-                        <div class="text-2xl font-extrabold text-rose-600 mt-1">${rupiah(totalOut)}</div>
-                    </div>
-                    <div class="bg-white p-5 rounded-3xl border border-slate-200">
-                        <div class="text-xs text-slate-500 font-bold">Jumlah Tutup Kasir (Shift)</div>
-                        <div class="text-2xl font-extrabold text-slate-800 mt-1">${shifts.length}</div>
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
-                    <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Riwayat Pemasukan & Pengeluaran Manual</div>
-                    <table class="w-full text-left text-xs">
-                        <thead class="bg-slate-50 text-slate-500 uppercase">
-                            <tr>
-                                <th class="p-4">Tanggal / Kasir</th>
-                                <th class="p-4">Jenis</th>
-                                <th class="p-4">Keterangan</th>
-                                <th class="p-4 text-right">Nominal</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            ${mutations.length === 0 ? `<tr><td colspan="4" class="p-6 text-center text-slate-400">Belum ada pemasukan atau pengeluaran manual.</td></tr>` : mutations.map(m => `
-                                <tr>
-                                    <td class="p-4">
-                                        <div class="font-bold text-slate-800">${m.userName}</div>
-                                        <div class="text-[10px] text-slate-400">${m.date}</div>
-                                    </td>
-                                    <td class="p-4">
-                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${m.type === 'in' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${m.type === 'in' ? 'PEMASUKAN' : 'PENGELUARAN'}</span>
-                                    </td>
-                                    <td class="p-4 text-slate-700 font-semibold">${m.note}</td>
-                                    <td class="p-4 text-right font-extrabold ${m.type === 'in' ? 'text-emerald-600' : 'text-rose-600'}">${m.type === 'in' ? '+' : '-'}${rupiah(m.amount)}</td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
-                    <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Riwayat Laporan Tutup Kasir (Shift)</div>
-                    <table class="w-full text-left text-xs">
-                        <thead class="bg-slate-50 text-slate-500 uppercase">
-                            <tr>
-                                <th class="p-4">Kasir / Shift</th>
-                                <th class="p-4">Modal Awal</th>
-                                <th class="p-4">Tunai Masuk</th>
-                                <th class="p-4">Kas +/-</th>
-                                <th class="p-4">Seharusnya</th>
-                                <th class="p-4">Uang Fisik</th>
-                                <th class="p-4 text-right">Selisih</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            ${shifts.length === 0 ? `<tr><td colspan="7" class="p-6 text-center text-slate-400">Belum ada riwayat penutupan kasir.</td></tr>` : shifts.map(sh => {
-                                const diff = Number(sh.diff || 0);
-                                const mutNet = Number(sh.mutIn || 0) - Number(sh.mutOut || 0);
-                                const diffColor = diff === 0 ? 'text-emerald-600' : (diff > 0 ? 'text-indigo-600' : 'text-rose-600');
-                                return `<tr>
-                                    <td class="p-4">
-                                        <div class="font-bold text-slate-800">${sh.userName}</div>
-                                        <div class="text-[10px] text-slate-400">${sh.openedAt} s/d ${sh.closedAt}</div>
-                                    </td>
-                                    <td class="p-4 font-semibold">${rupiah(sh.openingCash)}</td>
-                                    <td class="p-4 font-semibold text-emerald-600">${rupiah(sh.cashSales)}</td>
-                                    <td class="p-4 font-semibold ${mutNet >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${mutNet >= 0 ? '+' : ''}${rupiah(mutNet)}</td>
-                                    <td class="p-4 font-bold">${rupiah(sh.expectedCash)}</td>
-                                    <td class="p-4 font-extrabold text-slate-800">${rupiah(sh.actualCash)}</td>
-                                    <td class="p-4 text-right font-extrabold ${diffColor}">${diff === 0 ? 'Pas (Rp 0)' : rupiah(diff)}</td>
-                                </tr>`;
-                            }).join('')}
-                        </tbody>
-                    </table>
-                </div>
-            `;
-        }
-
-        function openCashMutationModal(type) {
-            const isOut = type === 'out';
-            openModal(isOut ? 'Catat Pengeluaran Saldo Kasir' : 'Catat Pemasukan Saldo Kasir', `
-                <form onsubmit="saveCashMutation(event, '${type}')" class="space-y-3 text-xs">
-                    <div>
-                        <label class="block font-bold text-slate-500 mb-1">Nominal (Rp)</label>
-                        <input id="mutAmount" type="number" min="1" required placeholder="Contoh: 25000" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-500 mb-1">Keterangan ${isOut ? 'Pengeluaran' : 'Pemasukan'}</label>
-                        <textarea id="mutNote" required rows="3" placeholder="${isOut ? 'Contoh: Beli es batu / plastik / listrik' : 'Contoh: Tambah uang receh / setoran manual'}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm"></textarea>
-                    </div>
-                    <button type="submit" class="w-full py-3 rounded-xl ${isOut ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'} text-white font-extrabold text-xs">Simpan ${isOut ? 'Pengeluaran' : 'Pemasukan'}</button>
-                </form>
-            `);
-        }
-
-        function saveCashMutation(e, type) {
-            e.preventDefault();
-            const amount = Number(document.getElementById('mutAmount').value || 0);
-            const note = (document.getElementById('mutNote').value || '').trim();
-            if (amount <= 0 || !note) return;
-            const shift = (db.activeShifts && db.activeShifts[currentUser.id]) || null;
-            db.cashMutations = db.cashMutations || [];
-            db.cashMutations.unshift({
-                id: 'MUT-' + Date.now().toString().slice(-6),
-                date: new Date().toLocaleString('id-ID'),
-                userId: currentUser.id,
-                userName: currentUser.name,
-                branchId: currentUser.branchId,
-                shiftId: shift ? shift.id : null,
-                type,
-                amount,
-                note
-            });
-            saveDB();
-            closeModal();
-            renderPage();
-            showToast(`${type === 'in' ? 'Pemasukan' : 'Pengeluaran'} saldo kasir berhasil dicatat!`, 'success');
-        }
-
-        function openSaleDetailModal(saleId) {
-            const s = (db.sales || []).find(x => x.id === saleId);
-            if (!s) return;
-            const st = s.status || 'completed';
-            openModal(`Rincian Nota ${s.id}`, `
+        function openDigitalReceiptModal(txId) {
+            const d = (db.digitalTx || []).find(x => x.id === txId);
+            if (!d) return;
+            const snText = d.sn || d.id;
+            openModal(`Bukti Sukses & Nota ${d.id}`, `
                 <div class="space-y-4 text-xs">
-                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                        <div class="flex justify-between"><span class="text-slate-500">Tanggal</span><b>${s.date}</b></div>
-                        <div class="flex justify-between"><span class="text-slate-500">Kasir</span><b>${s.userName}</b></div>
-                        <div class="flex justify-between"><span class="text-slate-500">Metode Bayar</span><b>${s.method}</b></div>
-                        <div class="flex justify-between"><span class="text-slate-500">Status</span><b class="uppercase ${st === 'cancelled' ? 'text-rose-600' : st === 'cancel_requested' ? 'text-amber-600' : 'text-emerald-600'}">${st}</b></div>
-                        ${s.cancelReason ? `<div class="pt-1 text-amber-700 font-semibold">Alasan Batal: ${s.cancelReason}</div>` : ''}
+                    <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-1 text-center">
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">Transaksi Berhasil</div>
+                        <div class="text-xl font-extrabold">${rupiah(d.price)}</div>
+                        <div class="text-[11px] font-semibold">${d.date}</div>
                     </div>
-                    <div class="space-y-2">
-                        <div class="font-extrabold text-slate-700">Daftar Barang</div>
-                        ${(s.items || []).map(it => `
-                            <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                                <div>
-                                    <div class="font-bold text-slate-800">${it.name}</div>
-                                    <div class="text-[11px] text-slate-500">${rupiah(it.price)} x ${it.qty}</div>
-                                </div>
-                                <div class="font-extrabold text-slate-800">${rupiah(it.price * it.qty)}</div>
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                        <div class="flex justify-between"><span class="text-slate-500">ID Transaksi</span><b class="font-mono">${d.id}</b></div>
+                        <div class="flex justify-between"><span class="text-slate-500">Produk</span><b>${d.code} — ${d.name}</b></div>
+                        <div class="flex justify-between"><span class="text-slate-500">Tujuan</span><b class="font-mono">${d.target}</b></div>
+                        <div class="flex justify-between"><span class="text-slate-500">Diproses Oleh</span><b>${d.userName || '-'}</b></div>
+                        <div class="flex justify-between"><span class="text-slate-500">Status</span><b class="text-emerald-600">${d.status || 'SUKSES'}</b></div>
+                        <div class="pt-2 border-t border-slate-200 space-y-1">
+                            <div class="text-slate-500 font-semibold">Serial Number / Kode Ref Resmi:</div>
+                            <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200">
+                                <span class="font-mono font-extrabold text-slate-800 break-all">${snText}</span>
+                                <button onclick="navigator.clipboard.writeText('${snText}'); showToast('SN / Ref disalin!', 'success')" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-600 font-extrabold text-[10px] shrink-0">Salin</button>
                             </div>
-                        `).join('')}
+                        </div>
+                        ${d.note ? `<div class="pt-1 text-[11px] text-slate-600"><span class="font-bold">Catatan Server:</span> ${d.note}</div>` : ''}
                     </div>
-                    <div class="pt-3 border-t border-slate-200 flex items-center justify-between text-sm font-extrabold">
-                        <span>Total Nota</span>
-                        <span class="text-indigo-600">${rupiah(s.total)}</span>
-                    </div>
-                    <button onclick="closeModal()" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs">Tutup</button>
+                    <button onclick="closeModal()" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs">Tutup Nota</button>
                 </div>
             `);
         }
@@ -1958,6 +2040,185 @@
             closeModal();
             showToast('Kasir ditutup & laporan saldo laci tersimpan!', 'success');
             handleLogout();
+        }
+
+        // ======================== 8B. SALDO KASIR & MUTASI MANUAL ========================
+        function renderCashHistory() {
+            const shift = (db.activeShifts && db.activeShifts[currentUser.id]) || null;
+            const openCash = shift ? Number(shift.openingCash || 0) : 0;
+            const cashSales = (db.sales || [])
+                .filter(s => s.userId === currentUser.id && s.status !== 'cancelled' && s.method === 'Tunai' && (!shift || !s.shiftId || s.shiftId === shift.id))
+                .reduce((sum, x) => sum + Number(x.total || 0), 0);
+            const mutInShift = (db.cashMutations || [])
+                .filter(m => m.userId === currentUser.id && m.type === 'in' && (!shift || !m.shiftId || m.shiftId === shift.id))
+                .reduce((sum, x) => sum + Number(x.amount || 0), 0);
+            const mutOutShift = (db.cashMutations || [])
+                .filter(m => m.userId === currentUser.id && m.type === 'out' && (!shift || !m.shiftId || m.shiftId === shift.id))
+                .reduce((sum, x) => sum + Number(x.amount || 0), 0);
+            const expectedCash = openCash + cashSales + mutInShift - mutOutShift;
+
+            const myCashierIds = db.users
+                .filter(u => u.role === 'kasir' && u.ownerId === currentUser.id)
+                .map(u => u.id);
+
+            const mutations = currentUser.role === 'admin'
+                ? (db.cashMutations || [])
+                : currentUser.role === 'mitra'
+                ? (db.cashMutations || []).filter(m => m.userId === currentUser.id || myCashierIds.includes(m.userId))
+                : (db.cashMutations || []).filter(m => m.userId === currentUser.id);
+
+            const shifts = currentUser.role === 'admin'
+                ? (db.cashShifts || [])
+                : currentUser.role === 'mitra'
+                ? (db.cashShifts || []).filter(s => s.userId === currentUser.id || myCashierIds.includes(s.userId))
+                : (db.cashShifts || []).filter(s => s.userId === currentUser.id);
+
+            const totalIn = mutations.filter(m => m.type === 'in').reduce((sum, x) => sum + Number(x.amount || 0), 0);
+            const totalOut = mutations.filter(m => m.type === 'out').reduce((sum, x) => sum + Number(x.amount || 0), 0);
+
+            return `
+                ${currentUser.role === 'kasir' ? `
+                <div class="bg-gradient-to-r from-emerald-600 to-teal-600 rounded-3xl p-5 text-white flex flex-wrap items-center justify-between gap-4 shadow-lg shadow-emerald-200">
+                    <div class="space-y-1">
+                        <div class="text-xs text-emerald-100 font-semibold">Saldo Laci Kasir (Shift Aktif)</div>
+                        <div class="text-3xl font-extrabold">${rupiah(expectedCash)}</div>
+                        <div class="text-[11px] text-emerald-100 flex flex-wrap gap-3">
+                            <span>Modal Awal: <b>${rupiah(openCash)}</b></span>
+                            <span>Penjualan Tunai: <b>${rupiah(cashSales)}</b></span>
+                            ${mutInShift > 0 ? `<span>Kas Masuk: <b>+${rupiah(mutInShift)}</b></span>` : ''}
+                            ${mutOutShift > 0 ? `<span>Kas Keluar: <b>-${rupiah(mutOutShift)}</b></span>` : ''}
+                        </div>
+                    </div>
+                    <button onclick="openSetModalAwal()" class="px-4 py-2.5 rounded-xl bg-white text-emerald-700 font-extrabold text-xs hover:bg-emerald-50">Atur Modal Awal</button>
+                </div>
+                ` : ''}
+
+                <div class="bg-white p-5 rounded-3xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div class="font-extrabold text-sm text-slate-800">Riwayat Saldo & Mutasi Kas Laci</div>
+                        <div class="text-xs text-slate-500">Catat pemasukan/pengeluaran manual di laci kasir lengkap dengan keterangannya.</div>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="openCashMutationModal('in')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">+ Pemasukan Manual</button>
+                        <button onclick="openCashMutationModal('out')" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold">- Pengeluaran Manual</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="bg-white p-5 rounded-3xl border border-slate-200">
+                        <div class="text-xs text-slate-500 font-bold">Total Pemasukan Manual</div>
+                        <div class="text-2xl font-extrabold text-emerald-600 mt-1">${rupiah(totalIn)}</div>
+                    </div>
+                    <div class="bg-white p-5 rounded-3xl border border-slate-200">
+                        <div class="text-xs text-slate-500 font-bold">Total Pengeluaran Manual</div>
+                        <div class="text-2xl font-extrabold text-rose-600 mt-1">${rupiah(totalOut)}</div>
+                    </div>
+                    <div class="bg-white p-5 rounded-3xl border border-slate-200">
+                        <div class="text-xs text-slate-500 font-bold">Jumlah Tutup Kasir (Shift)</div>
+                        <div class="text-2xl font-extrabold text-slate-800 mt-1">${shifts.length}</div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+                    <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Riwayat Pemasukan & Pengeluaran Manual</div>
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 text-slate-500 uppercase">
+                            <tr>
+                                <th class="p-4">Tanggal / Kasir</th>
+                                <th class="p-4">Jenis</th>
+                                <th class="p-4">Keterangan</th>
+                                <th class="p-4 text-right">Nominal</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            ${mutations.length === 0 ? `<tr><td colspan="4" class="p-6 text-center text-slate-400">Belum ada pemasukan atau pengeluaran manual.</td></tr>` : mutations.map(m => `
+                                <tr>
+                                    <td class="p-4">
+                                        <div class="font-bold text-slate-800">${m.userName || '-'}</div>
+                                        <div class="text-[10px] text-slate-400">${m.date}</div>
+                                    </td>
+                                    <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${m.type === 'in' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${m.type === 'in' ? 'MASUK' : 'KELUAR'}</span></td>
+                                    <td class="p-4 text-slate-700">${m.note || '-'}</td>
+                                    <td class="p-4 text-right font-extrabold ${m.type === 'in' ? 'text-emerald-600' : 'text-rose-600'}">${m.type === 'in' ? '+' : '-'}${rupiah(m.amount)}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+                    <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Riwayat Laporan Tutup Kasir (${shifts.length})</div>
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 text-slate-500 uppercase">
+                            <tr>
+                                <th class="p-4">Shift / Waktu Tutup</th>
+                                <th class="p-4">Kasir</th>
+                                <th class="p-4">Modal Awal</th>
+                                <th class="p-4">Penjualan Tunai</th>
+                                <th class="p-4">Uang Fisik</th>
+                                <th class="p-4 text-right">Selisih</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            ${shifts.length === 0 ? `<tr><td colspan="6" class="p-6 text-center text-slate-400">Belum ada riwayat tutup kasir.</td></tr>` : shifts.map(s => `
+                                <tr>
+                                    <td class="p-4">
+                                        <div class="font-extrabold text-slate-800">${s.id}</div>
+                                        <div class="text-[10px] text-slate-400">${s.closedAt || '-'}</div>
+                                    </td>
+                                    <td class="p-4 font-bold">${s.userName || '-'}</td>
+                                    <td class="p-4">${rupiah(s.openingCash)}</td>
+                                    <td class="p-4 text-emerald-600 font-bold">${rupiah(s.cashSales)}</td>
+                                    <td class="p-4 font-extrabold">${rupiah(s.actualCash)}</td>
+                                    <td class="p-4 text-right font-extrabold ${s.diff === 0 ? 'text-emerald-600' : (s.diff > 0 ? 'text-indigo-600' : 'text-rose-600')}">
+                                        ${s.diff === 0 ? 'Pas (Rp 0)' : rupiah(s.diff)}
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function openCashMutationModal(type) {
+            const label = type === 'in' ? 'Pemasukan Manual' : 'Pengeluaran Manual';
+            openModal(`Catat ${label} Kasir`, `
+                <form onsubmit="saveCashMutation(event, '${type}')" class="space-y-3 text-xs">
+                    <div>
+                        <label class="block font-bold text-slate-600 mb-1">Nominal (Rp)</label>
+                        <input id="mutAmountInput" type="number" min="1" required placeholder="Contoh: 25000" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 mb-1">Keterangan</label>
+                        <input id="mutNoteInput" type="text" required placeholder="${type === 'in' ? 'Cth: Tambah uang kembalian' : 'Cth: Beli es batu / plastik'}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-xl ${type === 'in' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'} text-white font-extrabold text-xs">Simpan ${label}</button>
+                </form>
+            `);
+        }
+
+        function saveCashMutation(e, type) {
+            e.preventDefault();
+            const amount = Number(document.getElementById('mutAmountInput').value || 0);
+            const note = (document.getElementById('mutNoteInput').value || '').trim();
+            if (amount <= 0) return showToast('Masukkan nominal yang valid!', 'error');
+            const shift = (db.activeShifts && db.activeShifts[currentUser.id]) || null;
+            db.cashMutations = db.cashMutations || [];
+            db.cashMutations.unshift({
+                id: 'MUT-' + Date.now().toString().slice(-6),
+                date: new Date().toLocaleString('id-ID'),
+                type,
+                amount,
+                note,
+                userId: currentUser.id,
+                userName: currentUser.name,
+                shiftId: shift ? shift.id : null
+            });
+            saveDB();
+            closeModal();
+            renderPage();
+            showToast(`${type === 'in' ? 'Pemasukan' : 'Pengeluaran'} manual sebesar ${rupiah(amount)} berhasil dicatat!`, 'success');
         }
 
         // ======================== 9. PENGATURAN API H2H & CLOUD SYNC ========================
