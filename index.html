@@ -511,9 +511,9 @@
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                             <div>
                                 <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
-                                    <i data-lucide="key-round" class="w-4 h-4 text-indigo-600"></i> Konfigurasi Transaksi IP OkeConnect
+                                    <i data-lucide="key-round" class="w-4 h-4 text-indigo-600"></i> Konfigurasi API (OkeConnect / PortalPulsa)
                                 </h3>
-                                <p class="text-xs text-slate-500 mt-0.5">Input disamakan dengan halaman <strong>Dashboard » Transaksi IP</strong> di OkeConnect Anda.</p>
+                                <p class="text-xs text-slate-500 mt-0.5">Pilih provider API yang ingin Anda gunakan untuk transaksi produk digital.</p>
                             </div>
                             <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700 shrink-0">
                                 <input type="checkbox" id="okc-cfg-sim" onchange="toggleOkcSimBadge()" class="w-4 h-4 accent-indigo-600">
@@ -521,49 +521,73 @@
                             </label>
                         </div>
 
-                        <!-- Panduan Cepat Integrasi -->
-                        <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200/80 text-xs text-indigo-900 space-y-1">
-                            <div class="font-bold flex items-center gap-1.5"><i data-lucide="info" class="w-3.5 h-3.5 text-indigo-600"></i> Cara Integrasi Sesuai Tampilan OkeConnect:</div>
-                            <ol class="list-decimal list-inside space-y-0.5 text-[11px] leading-relaxed text-indigo-800">
-                                <li>Salin <strong>User ID</strong> (contoh: <code>OK687105</code>) dan <strong>Password</strong> dari menu <em>Transaksi IP</em> OkeConnect.</li>
-                                <li>Salin <strong>PIN Transaksi</strong> dari menu <em>PIN Transaksi</em> OkeConnect.</li>
-                                <li>Di OkeConnect, status Anda saat ini <strong class="text-rose-600">Block</strong> — ubah menjadi <strong>Active / Buka Blokir</strong> lalu masukkan <strong>IP Address</strong> server/proxy Anda dan klik <strong>Konfirmasi</strong>.</li>
-                                <li>Untuk transaksi Live dari browser tanpa blokir CORS, isi kolom <strong>URL Proxy (Opsional)</strong> dengan alamat backend/hosting Anda (misal: <code>https://domainanda.com/okeconnect-proxy.php</code>).</li>
-                            </ol>
+                        <!-- Pilih Provider -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Provider API</label>
+                                <select id="okc-cfg-provider" onchange="toggleApiProviderFields()" class="w-full px-3 py-2 bg-indigo-50/50 border border-indigo-200 rounded-xl text-xs font-bold text-indigo-900 outline-none focus:border-indigo-500">
+                                    <option value="portalpulsa">PortalPulsa (Direkomendasikan)</option>
+                                    <option value="okeconnect">OkeConnect / Order Kuota</option>
+                                </select>
+                            </div>
                         </div>
 
                         <form onsubmit="saveOkeConnectConfig(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">User ID (Member ID)</label>
-                                <input type="text" id="okc-cfg-member" placeholder="OK687105" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono outline-none focus:bg-white focus:border-indigo-500">
+                            <!-- Field khusus PortalPulsa -->
+                            <div id="pp-fields-wrap" class="contents">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">PortalPulsa User ID</label>
+                                    <input type="text" id="pp-cfg-userid" placeholder="P253716" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono outline-none focus:bg-white focus:border-indigo-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">API Key</label>
+                                    <input type="text" id="pp-cfg-key" placeholder="Masukkan Key PortalPulsa" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono outline-none focus:bg-white focus:border-indigo-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">API Secret</label>
+                                    <input type="password" id="pp-cfg-secret" placeholder="Masukkan Secret PortalPulsa" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono outline-none focus:bg-white focus:border-indigo-500">
+                                </div>
+                                <div class="sm:col-span-2 lg:col-span-3">
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">URL Proxy PortalPulsa</label>
+                                    <input type="url" id="pp-cfg-proxy" placeholder="https://arasseo.my.id/portalpulsa-proxy.php" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-indigo-500">
+                                </div>
                             </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">PIN Transaksi</label>
-                                <input type="password" id="okc-cfg-pin" placeholder="••••" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-indigo-500">
+
+                            <!-- Field khusus OkeConnect -->
+                            <div id="okc-fields-wrap" class="contents hidden">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">User ID (Member ID)</label>
+                                    <input type="text" id="okc-cfg-member" placeholder="OK687105" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono outline-none focus:bg-white focus:border-indigo-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">PIN Transaksi</label>
+                                    <input type="password" id="okc-cfg-pin" placeholder="••••" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-indigo-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+                                    <input type="password" id="okc-cfg-pass" placeholder="••••••••" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-indigo-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">URL Callback</label>
+                                    <input type="url" id="okc-cfg-callback" placeholder="https://domainanda.com/callback/okeconnect" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-indigo-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">IP Address (Whitelist)</label>
+                                    <input type="text" id="okc-cfg-ip" placeholder="178.83.188.188" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono outline-none focus:bg-white focus:border-indigo-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Base URL Endpoint</label>
+                                    <input type="url" id="okc-cfg-url" placeholder="https://h2h.okeconnect.com/trx" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-indigo-500">
+                                </div>
+                                <div class="sm:col-span-2 lg:col-span-3">
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">URL Proxy OkeConnect</label>
+                                    <input type="url" id="okc-cfg-proxy" placeholder="https://arasseo.my.id/okeconnect-proxy.php" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-indigo-500">
+                                </div>
                             </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-                                <input type="password" id="okc-cfg-pass" placeholder="••••••••" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-indigo-500">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">URL Callback</label>
-                                <input type="url" id="okc-cfg-callback" placeholder="https://domainanda.com/callback/okeconnect" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-indigo-500">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">IP Address (Whitelist)</label>
-                                <input type="text" id="okc-cfg-ip" placeholder="147.139.174.214" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono outline-none focus:bg-white focus:border-indigo-500">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Base URL Endpoint</label>
-                                <input type="url" id="okc-cfg-url" placeholder="https://h2h.okeconnect.com/trx" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-indigo-500">
-                            </div>
-                            <div class="sm:col-span-2 lg:col-span-3">
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">URL Proxy Backend (Opsional — untuk mengatasi CORS saat Live API)</label>
-                                <input type="url" id="okc-cfg-proxy" placeholder="Kosongkan jika ingin panggil langsung, atau isi https://domainanda.com/okeconnect-proxy.php" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-indigo-500">
-                            </div>
+
                             <div class="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
                                 <div class="text-xs font-semibold text-slate-500">
-                                    Status di OkeConnect: <span class="text-emerald-600">Pastikan sudah Active (tidak Block)</span>
+                                    IP Hosting Anda: <span class="font-mono text-indigo-600">178.83.188.188</span>
                                 </div>
                                 <div class="flex gap-2">
                                     <button type="button" onclick="toggleOkeConnectSettings()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Tutup</button>
@@ -1125,44 +1149,50 @@
         };
 
         const DEFAULT_OKC_CONFIG = {
+            provider: 'portalpulsa',
+            ppUserId: 'P253716',
+            ppKey: '',
+            ppSecret: '',
+            ppProxyUrl: 'https://arasseo.my.id/portalpulsa-proxy.php',
             memberId: 'OK687105',
             pin: '1234',
             password: 'demo',
             callbackUrl: '',
-            ipAddress: '',
-            proxyUrl: '',
+            ipAddress: '178.83.188.188',
+            proxyUrl: 'https://arasseo.my.id/okeconnect-proxy.php',
             baseUrl: 'https://h2h.okeconnect.com/trx',
             simulationMode: true,
             demoBalance: 2500000
         };
 
         const OKC_PRODUCTS = [
-            { code: 'TSEL10', category: 'Pulsa', name: 'Telkomsel 10.000', cost: 10200, price: 12000 },
-            { code: 'TSEL20', category: 'Pulsa', name: 'Telkomsel 20.000', cost: 20100, price: 22000 },
-            { code: 'ISAT10', category: 'Pulsa', name: 'Indosat 10.000', cost: 10150, price: 12000 },
-            { code: 'XL25', category: 'Pulsa', name: 'XL 25.000', cost: 24900, price: 27000 },
-            { code: 'TSELD2G', category: 'Paket Data', name: 'Telkomsel Data 2GB 30 Hari', cost: 24500, price: 28000 },
-            { code: 'ISAT5G', category: 'Paket Data', name: 'Indosat Freedom 5GB 30 Hari', cost: 31000, price: 35000 },
-            { code: 'XLF10G', category: 'Paket Data', name: 'XL Flex 10GB 30 Hari', cost: 42000, price: 47000 },
-            { code: 'PLN20', category: 'Token PLN', name: 'Token PLN 20.000', cost: 20100, price: 22500 }
+            { code: 'T5', category: 'Pulsa', name: 'Pulsa Telkomsel 5.000', cost: 5200, price: 7000 },
+            { code: 'T10', category: 'Pulsa', name: 'Pulsa Telkomsel 10.000', cost: 10200, price: 12000 },
+            { code: 'I10', category: 'Pulsa', name: 'Pulsa Indosat 10.000', cost: 10100, price: 12000 },
+            { code: 'X10', category: 'Pulsa', name: 'Pulsa XL/Axis 10.000', cost: 10150, price: 12000 },
+            { code: 'D1GB', category: 'Kuota', name: 'Data Telkomsel 1GB / 30hr', cost: 14500, price: 18000 },
+            { code: 'D5GB', category: 'Kuota', name: 'Data Indosat 5GB / 30hr', cost: 22000, price: 27000 },
+            { code: 'PLN20', category: 'Token PLN', name: 'Token Listrik PLN 20.000', cost: 20100, price: 23000 },
+            { code: 'PLN50', category: 'Token PLN', name: 'Token Listrik PLN 50.000', cost: 50100, price: 53000 }
         ];
 
         const DEFAULT_BRANCHES = [
-            { id: 'b1', name: 'BUBBLECO CEMPAKA', address: 'Jl. Cempaka No. 12' },
-            { id: 'b2', name: 'BUBBLECO KELAPA7', address: 'Jl. Kelapa 7 No. 8' },
-            { id: 'b3', name: 'SURGACELL SRIBASUKI', address: 'Jl. Sribasuki No. 45' }
+            { id: 'b1', name: 'BUBBLECO CEMPAKA', address: 'Jl. Cempaka No. 10' },
+            { id: 'b2', name: 'BUBBLECO KELAPA7', address: 'Jl. Kelapa Tujuh No. 7' },
+            { id: 'b3', name: 'SURGACELL SRIBASUKI', address: 'Jl. Sribasuki No. 21' }
         ];
 
         const DEFAULT_USERS = [
-            {
-                id: 'u1', name: 'Administrator', username: 'admin', password: 'admin123', role: 'admin', branchId: 'ALL',
-                perms: { pos: true, products: true, purchases: true, transfers: true, reportSales: true, reportStock: true, reportPurchases: true, reportCashier: true }
-            },
-            {
-                id: 'u2', name: 'Kasir 1', username: 'kasir1', password: '123456', role: 'kasir', branchId: 'b1',
-                perms: { pos: true, products: true, purchases: false, transfers: false, reportSales: true, reportStock: true, reportPurchases: false, reportCashier: true }
-            }
+            { id: 'u1', name: 'Admin', username: 'admin', password: 'admin123', role: 'admin', branchId: 'ALL', perms: { pos: true, products: true, purchases: true, transfers: true, reportSales: true, reportStock: true, reportPurchases: true, reportCashier: true } },
+            { id: 'u2', name: 'Kasir 1', username: 'kasir1', password: '123456', role: 'kasir', branchId: 'b1', perms: { pos: true, products: true, purchases: false, transfers: false, reportSales: true, reportStock: true, reportPurchases: false, reportCashier: true } }
         ];
+
+        // ==================== INTEGRASI API OKECONNECT / PORTALPULSA ====================
+        function toggleApiProviderFields() {
+            const prov = document.getElementById('okc-cfg-provider')?.value || 'portalpulsa';
+            document.getElementById('pp-fields-wrap')?.classList.toggle('hidden', prov !== 'portalpulsa');
+            document.getElementById('okc-fields-wrap')?.classList.toggle('hidden', prov !== 'okeconnect');
+        }
 
         const DEFAULT_PRODUCTS = [
             { id: 'p1', sku: 'BBC-001', name: 'Bubble Tea Brown Sugar', category: 'Minuman', cost: 8000, price: 18000, unit: 'Cup', minStock: 10, stocks: { b1: 25, b2: 20, b3: 15 } },
@@ -2238,6 +2268,11 @@
         }
         function saveOkeConnectConfig(e) {
             e.preventDefault();
+            okcConfig.provider = document.getElementById('okc-cfg-provider').value;
+            okcConfig.ppUserId = document.getElementById('pp-cfg-userid').value.trim();
+            okcConfig.ppKey = document.getElementById('pp-cfg-key').value.trim();
+            okcConfig.ppSecret = document.getElementById('pp-cfg-secret').value.trim();
+            okcConfig.ppProxyUrl = document.getElementById('pp-cfg-proxy').value.trim() || 'https://arasseo.my.id/portalpulsa-proxy.php';
             okcConfig.memberId = document.getElementById('okc-cfg-member').value.trim();
             okcConfig.pin = document.getElementById('okc-cfg-pin').value.trim();
             okcConfig.password = document.getElementById('okc-cfg-pass').value.trim();
@@ -2248,7 +2283,7 @@
             okcConfig.simulationMode = document.getElementById('okc-cfg-sim').checked;
             saveData();
             renderOkeConnectPage();
-            showToast('Konfigurasi API OkeConnect berhasil disimpan!');
+            showToast(`Konfigurasi ${okcConfig.provider === 'portalpulsa' ? 'PortalPulsa' : 'OkeConnect'} berhasil disimpan!`);
         }
         function updateOkcProductPrice() {
             const code = document.getElementById('okc-product')?.value;
@@ -2262,9 +2297,35 @@
                 showToast(`Saldo Simulasi aktif: ${rupiah(okcConfig.demoBalance)}`);
                 return;
             }
+            if ((okcConfig.provider || 'portalpulsa') === 'portalpulsa') {
+                try {
+                    const res = await fetch(okcConfig.ppProxyUrl || 'https://arasseo.my.id/portalpulsa-proxy.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            userId: okcConfig.ppUserId,
+                            key: okcConfig.ppKey,
+                            secret: okcConfig.ppSecret,
+                            payload: { inquiry: 'S' }
+                        })
+                    });
+                    const data = await res.json();
+                    if (data.result === 'success' && data.balance !== undefined) {
+                        okcConfig.demoBalance = Number(data.balance) || 0;
+                        saveData();
+                        renderOkeConnectPage();
+                        showToast(`Saldo PortalPulsa: ${rupiah(okcConfig.demoBalance)}`);
+                    } else {
+                        showToast('PortalPulsa: ' + (data.message || JSON.stringify(data)), 'info');
+                    }
+                } catch (err) {
+                    showToast('Gagal terhubung ke proxy PortalPulsa.', 'error');
+                }
+                return;
+            }
             try {
                 const targetBase = okcConfig.proxyUrl ? okcConfig.proxyUrl.replace(/\/$/, '') : okcConfig.baseUrl;
-                const url = `${targetBase}/balance?memberID=${encodeURIComponent(okcConfig.memberId)}&pin=${encodeURIComponent(okcConfig.pin)}&password=${encodeURIComponent(okcConfig.password)}`;
+                const url = `${targetBase}?action=balance&memberID=${encodeURIComponent(okcConfig.memberId)}&pin=${encodeURIComponent(okcConfig.pin)}&password=${encodeURIComponent(okcConfig.password)}`;
                 const res = await fetch(url);
                 const text = await res.text();
                 showToast('Respon Server: ' + text.slice(0, 60), 'info');
@@ -2279,7 +2340,7 @@
             const prod = OKC_PRODUCTS.find(x => x.code === code);
             if (!prod) return;
 
-            const refId = 'OKC-' + Date.now().toString().slice(-6);
+            const refId = ((okcConfig.provider || 'portalpulsa') === 'portalpulsa' ? 'PP-' : 'OKC-') + Date.now().toString().slice(-6);
             const btn = document.getElementById('okc-submit-btn');
             btn.disabled = true;
 
@@ -2292,6 +2353,38 @@
                     return showToast('Saldo simulasi tidak mencukupi!', 'error');
                 }
                 okcConfig.demoBalance -= prod.cost;
+            } else if ((okcConfig.provider || 'portalpulsa') === 'portalpulsa') {
+                try {
+                    const res = await fetch(okcConfig.ppProxyUrl || 'https://arasseo.my.id/portalpulsa-proxy.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            userId: okcConfig.ppUserId,
+                            key: okcConfig.ppKey,
+                            secret: okcConfig.ppSecret,
+                            payload: {
+                                inquiry: 'I',
+                                code: code,
+                                phone: dest,
+                                idcust: dest,
+                                trxid_api: refId,
+                                no: 1
+                            }
+                        })
+                    });
+                    const data = await res.json();
+                    if (data.result === 'success') {
+                        status = 'PENDING';
+                        sn = data.message || 'Sedang diproses PortalPulsa';
+                    } else {
+                        status = 'GAGAL';
+                        sn = data.message || 'Gagal diproses';
+                    }
+                } catch (err) {
+                    status = 'PENDING';
+                    sn = 'Cek koneksi proxy PortalPulsa';
+                    showToast('Gagal menghubungi proxy PortalPulsa.', 'error');
+                }
             } else {
                 try {
                     const targetBase = okcConfig.proxyUrl || okcConfig.baseUrl;
