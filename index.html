@@ -286,6 +286,10 @@
                 if (!parsed.digitalProducts || !parsed.digitalProducts.length) {
                     parsed.digitalProducts = JSON.parse(JSON.stringify(DEFAULT_DIGITAL_PRODUCTS));
                 }
+                // Pastikan setiap produk digital punya properti enabled (default true)
+                parsed.digitalProducts.forEach(p => {
+                    if (p.enabled === undefined) p.enabled = true;
+                });
                 if (!parsed.digitalPriceOverrides) parsed.digitalPriceOverrides = {};
                 if (!parsed.mitraDigitalPrices) parsed.mitraDigitalPrices = {};
                 if (!parsed.apiConfig) parsed.apiConfig = defaultDB().apiConfig;
@@ -482,6 +486,7 @@
                 items.push({ id: 'users', label: currentUser.role === 'admin' ? 'Mitra & Kasir' : 'Akun Kasir', icon: 'users', section: 'MANAJEMEN' });
             }
             if (currentUser.role === 'admin') {
+                items.push({ id: 'manage_digital', label: 'Kelola Produk Digital', icon: 'sliders', section: 'SUPER ADMIN' });
                 items.push({ id: 'api', label: 'Pengaturan API H2H', icon: 'settings', section: 'SUPER ADMIN' });
             }
             return items;
@@ -620,6 +625,7 @@
                 products: 'Produk & Manajemen Stok',
                 branches: 'Kelola Cabang',
                 users: currentUser.role === 'admin' ? 'Manajemen Mitra & Kasir' : 'Akun Kasir Cabang',
+                manage_digital: 'Kelola Produk Digital (Super Admin)',
                 api: 'Pengaturan API H2H'
             };
             document.getElementById('pageTitle').textContent = titles[currentPage] || 'KasirPro';
@@ -632,6 +638,7 @@
             else if (currentPage === 'products') container.innerHTML = renderProducts();
             else if (currentPage === 'branches') container.innerHTML = renderBranches();
             else if (currentPage === 'users') container.innerHTML = renderUsers();
+            else if (currentPage === 'manage_digital') container.innerHTML = renderManageDigital();
             else if (currentPage === 'api') container.innerHTML = renderAPISettings();
             lucide.createIcons();
         }
@@ -685,7 +692,7 @@
                         ` : `
                             <div class="bg-white p-5 rounded-3xl border border-slate-200 space-y-4">
                                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                                    ${db.digitalProducts.slice(0, 9).map(dp => `
+                                    ${db.digitalProducts.filter(dp => dp.enabled !== false).slice(0, 9).map(dp => `
                                         <button onclick="quickDigitalOrder('${dp.code}')" class="p-3 rounded-xl border border-slate-200 hover:border-indigo-500 text-left">
                                             <div class="text-[10px] font-bold text-slate-400">${dp.code}</div>
                                             <div class="text-xs font-bold text-slate-900 mt-0.5">${dp.name}</div>
@@ -781,13 +788,14 @@
 
         // ======================== 2. PRODUK DIGITAL (10 KATEGORI) ========================
         function renderDigital() {
-            const filtered = db.digitalProducts.filter(p => {
+            const activeProducts = db.digitalProducts.filter(p => p.enabled !== false);
+            const filtered = activeProducts.filter(p => {
                 const matchCat = digitalSearch ? true : p.cat === selectedDigitalCat;
                 const q = digitalSearch.toLowerCase();
                 const matchQ = !q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q);
                 return matchCat && matchQ;
             });
-            const selProd = db.digitalProducts.find(p => p.code === selectedDigitalCode) || filtered[0] || db.digitalProducts[0];
+            const selProd = filtered.find(p => p.code === selectedDigitalCode) || filtered[0] || activeProducts[0];
             const sellPrice = selProd ? getSellPriceForUser(selProd.code) : 0;
 
             return `
@@ -905,9 +913,10 @@
             const fisikList = db.products.filter(p =>
                 !q || p.name.toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q)
             );
-            const digitalList = db.digitalProducts.filter(d =>
-                !q || d.name.toLowerCase().includes(q) || d.code.toLowerCase().includes(q)
-            );
+            const digitalList = db.digitalProducts.filter(d => {
+                const visible = isSuper ? true : (d.enabled !== false);
+                return visible && (!q || d.name.toLowerCase().includes(q) || d.code.toLowerCase().includes(q));
+            });
 
             return `
                 <div class="space-y-4">
@@ -1418,6 +1427,191 @@
         }
 
         // ======================== 8. PENGATURAN API (SUPER ADMIN) ========================
+        let manageDigCat = 'ALL';
+        let manageDigSearch = '';
+
+        function renderManageDigital() {
+            const q = manageDigSearch.toLowerCase();
+            const list = db.digitalProducts.filter(p => {
+                const matchCat = manageDigCat === 'ALL' || p.cat === manageDigCat;
+                const matchQ = !q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q);
+                return matchCat && matchQ;
+            });
+            const activeCount = db.digitalProducts.filter(p => p.enabled !== false).length;
+
+            return `
+                <div class="space-y-4">
+                    <div class="bg-white p-5 rounded-3xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="font-extrabold text-slate-900">Kontrol Tampil Produk Digital</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Total: <strong>${db.digitalProducts.length}</strong> produk • Aktif/Ditampilkan: <strong class="text-emerald-600">${activeCount}</strong> produk</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="syncDigitalFromServer()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Tarik Produk Server
+                            </button>
+                            <button onclick="openAddDigitalModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center gap-1.5">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambah Produk
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2">
+                        <select onchange="manageDigCat=this.value; renderPage()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold">
+                            <option value="ALL" ${manageDigCat === 'ALL' ? 'selected' : ''}>Semua Kategori</option>
+                            ${DIGITAL_CATEGORIES.map(c => `<option value="${c.id}" ${manageDigCat === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}
+                        </select>
+                        <input type="text" value="${manageDigSearch}" oninput="manageDigSearch=this.value; renderPage()" placeholder="Cari kode atau nama produk..." class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs flex-1 min-w-[200px]">
+                    </div>
+
+                    <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-xs font-bold text-slate-500 uppercase border-b border-slate-200">
+                                <tr>
+                                    <th class="p-4">Kode</th>
+                                    <th class="p-4">Nama Produk</th>
+                                    <th class="p-4">Kategori</th>
+                                    <th class="p-4">Modal Asli</th>
+                                    <th class="p-4">Harga Jual</th>
+                                    <th class="p-4 text-center">Tampilkan?</th>
+                                    <th class="p-4 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${list.map(d => {
+                                    const isOn = d.enabled !== false;
+                                    const catObj = DIGITAL_CATEGORIES.find(c => c.id === d.cat);
+                                    return `
+                                        <tr class="${isOn ? '' : 'bg-slate-50/70 opacity-70'}">
+                                            <td class="p-4 font-bold text-slate-600">${d.code}</td>
+                                            <td class="p-4 font-bold text-slate-900">${d.name}</td>
+                                            <td class="p-4 text-xs text-slate-500">${catObj ? catObj.name : d.cat}</td>
+                                            <td class="p-4 text-slate-500">${rupiah(d.basePrice)}</td>
+                                            <td class="p-4 font-extrabold text-indigo-700">${rupiah(getServerPrice(d.code))}</td>
+                                            <td class="p-4 text-center">
+                                                <button onclick="toggleDigitalProduct('${d.code}')" class="px-3 py-1 rounded-full text-[11px] font-bold transition ${isOn ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">
+                                                    ${isOn ? 'TAMPIL' : 'DISEMBUNYIKAN'}
+                                                </button>
+                                            </td>
+                                            <td class="p-4 text-right space-x-2 whitespace-nowrap">
+                                                <button onclick="openEditDigitalPriceModal('${d.code}')" class="text-xs font-bold text-indigo-600 hover:underline">Ubah Harga</button>
+                                                <button onclick="deleteDigitalProduct('${d.code}')" class="text-xs font-bold text-red-600 hover:underline">Hapus</button>
+                                            </td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function toggleDigitalProduct(code) {
+            const dp = db.digitalProducts.find(x => x.code === code);
+            if (!dp) return;
+            dp.enabled = (dp.enabled === false) ? true : false;
+            saveDB();
+            renderPage();
+            showToast(`${dp.code} sekarang ${dp.enabled ? 'DITAMPILKAN' : 'DISEMBUNYIKAN'}.`, 'info');
+        }
+
+        function openAddDigitalModal() {
+            openModal('Tambah Produk Digital Baru', `
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Kode Produk (sesuai server)</label>
+                        <input id="adCode" type="text" placeholder="Contoh: DANA50" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold uppercase">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Nama Produk</label>
+                        <input id="adName" type="text" placeholder="Contoh: Saldo DANA 50.000" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Kategori</label>
+                        <select id="adCat" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
+                            ${DIGITAL_CATEGORIES.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Harga Modal Asli (Rp)</label>
+                        <input id="adPrice" type="number" value="0" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold">
+                    </div>
+                    <button onclick="saveNewDigitalProduct()" class="w-full py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm">Simpan Produk Digital</button>
+                </div>
+            `);
+        }
+
+        function saveNewDigitalProduct() {
+            const code = document.getElementById('adCode').value.trim().toUpperCase();
+            const name = document.getElementById('adName').value.trim();
+            const cat = document.getElementById('adCat').value;
+            const basePrice = Number(document.getElementById('adPrice').value || 0);
+            if (!code || !name) return showToast('Kode dan nama produk wajib diisi!', 'error');
+            if (db.digitalProducts.some(x => x.code === code)) return showToast('Kode produk sudah ada!', 'error');
+
+            db.digitalProducts.push({ code, cat, name, basePrice, enabled: true });
+            saveDB();
+            closeModal();
+            renderPage();
+            showToast(`Produk ${code} berhasil ditambahkan!`);
+        }
+
+        function deleteDigitalProduct(code) {
+            db.digitalProducts = db.digitalProducts.filter(x => x.code !== code);
+            saveDB();
+            renderPage();
+            showToast(`Produk ${code} dihapus.`);
+        }
+
+        async function syncDigitalFromServer() {
+            const c = db.apiConfig;
+            if (!c.proxyUrl || !c.userId || !c.apiKey || !c.apiSecret) {
+                return showToast('Lengkapi User ID, API Key, API Secret & URL Proxy di menu Pengaturan API H2H dulu.', 'error');
+            }
+            showToast('Menghubungi server untuk menarik daftar produk...', 'info');
+            try {
+                const res = await fetch(c.proxyUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userId: c.userId,
+                        key: c.apiKey,
+                        secret: c.apiSecret,
+                        payload: { inquiry: 'HARGA', code: 'PULSA' }
+                    })
+                });
+                const data = await res.json();
+                if (data && Array.isArray(data.message)) {
+                    let added = 0;
+                    data.message.forEach(item => {
+                        const code = (item.code || '').toUpperCase();
+                        if (!code) return;
+                        const exist = db.digitalProducts.find(x => x.code === code);
+                        if (exist) {
+                            if (item.price) exist.basePrice = Number(item.price);
+                        } else {
+                            db.digitalProducts.push({
+                                code,
+                                cat: 'pulsa',
+                                name: item.description || code,
+                                basePrice: Number(item.price || 0),
+                                enabled: true
+                            });
+                            added++;
+                        }
+                    });
+                    saveDB();
+                    renderPage();
+                    showToast(`Sinkronisasi selesai! ${added} produk baru ditambahkan.`);
+                } else {
+                    showToast('Respon server diterima, silakan tambah/atur produk secara manual jika format berbeda.', 'info');
+                }
+            } catch (e) {
+                showToast('Gagal menghubungi proxy server. Periksa koneksi & konfigurasi API.', 'error');
+            }
+        }
+
         function renderAPISettings() {
             const c = db.apiConfig;
             return `
