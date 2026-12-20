@@ -217,9 +217,9 @@
                     { id: 'u_kasir1', name: 'Kasir Cempaka', username: 'kasir1', password: '123', pin: '1234', role: 'kasir', branchId: 'b1', balance: 0, phone: '', ownerId: 'u_mitra' }
                 ],
                 products: [
-                    { id: 'p1', sku: 'MN01', name: 'Kopi Susu Aren', category: 'Minuman', price: 18000, stocks: { b1: 50, b2: 20, b3: 10 }, ownerId: 'u_mitra' },
-                    { id: 'p2', sku: 'MK01', name: 'Roti Bakar Coklat', category: 'Makanan', price: 15000, stocks: { b1: 25, b2: 15, b3: 5 }, ownerId: 'u_mitra' },
-                    { id: 'p3', sku: 'MN02', name: 'Bubble Tea Boba', category: 'Minuman', price: 20000, stocks: { b1: 0, b2: 12, b3: 8 }, ownerId: 'u_mitra' }
+                    { id: 'p1', sku: 'MN01', name: 'Kopi Susu Aren', category: 'Minuman', costPrice: 10000, price: 18000, stocks: { b1: 50, b2: 20, b3: 10 }, ownerId: 'u_mitra' },
+                    { id: 'p2', sku: 'MK01', name: 'Roti Bakar Coklat', category: 'Makanan', costPrice: 8000, price: 15000, stocks: { b1: 25, b2: 15, b3: 5 }, ownerId: 'u_mitra' },
+                    { id: 'p3', sku: 'MN02', name: 'Bubble Tea Boba', category: 'Minuman', costPrice: 11000, price: 20000, stocks: { b1: 0, b2: 12, b3: 8 }, ownerId: 'u_mitra' }
                 ],
                 digitalProducts: [
                     { code: 'T5', name: 'Telkomsel 5.000', cat: 'pulsa', basePrice: 5395, sellPrice: 5895, visible: true },
@@ -291,12 +291,14 @@
         let db = loadDB();
         let currentUser = loadSession();
         let activePage = 'pos';
+        let reportSubTab = 'penjualan';
         let activeBranch = currentUser && currentUser.role === 'kasir' ? currentUser.branchId : 'all';
         let posTab = 'fisik';
         let catalogTab = 'fisik';
         let selectedDigitalCat = 'pulsa';
         let selectedDigitalCode = 'T5';
         let digitalSearch = '';
+        let posSearch = '';
         let catalogSearch = '';
         let manageDigSearch = '';
         let manageDigCat = 'all';
@@ -604,12 +606,13 @@
             const titles = {
                 pos: 'Kasir (POS)',
                 digital: 'Produk Digital (PPOB)',
+                onlineStore: 'Toko Online',
                 catalog: 'Katalog Harga',
                 products: 'Produk & Stok',
                 branches: 'Kelola Cabang',
                 users: currentUser.role === 'admin' ? 'Mitra & Kasir' : 'Akun Kasir',
                 manageDigital: 'Kelola Produk Digital',
-                reports: 'Laporan Penjualan',
+                reports: 'Laporan',
                 cashHistory: 'Saldo Kasir',
                 chatAdmin: currentUser.role === 'admin' ? 'Pesan / Chat Masuk' : (currentUser.role === 'kasir' ? 'Chat Admin Mitra' : 'Chat Super Admin'),
                 profile: 'Profil & Toko',
@@ -619,6 +622,7 @@
 
             if (activePage === 'pos') main.innerHTML = renderPOS();
             else if (activePage === 'digital') main.innerHTML = renderDigital();
+            else if (activePage === 'onlineStore') main.innerHTML = renderOnlineStore();
             else if (activePage === 'catalog') main.innerHTML = renderCatalog();
             else if (activePage === 'products') main.innerHTML = renderProducts();
             else if (activePage === 'branches') main.innerHTML = renderBranches();
@@ -630,7 +634,7 @@
             else if (activePage === 'profile') main.innerHTML = renderProfile();
             else if (activePage === 'api') main.innerHTML = renderAPISettings();
 
-            lucide.createIcons();
+            if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
         }
 
         function onDigitalSearch(val) {
@@ -643,10 +647,27 @@
             }
         }
 
+        function onPosSearch(val) {
+            posSearch = val;
+            renderPage();
+            const el = document.getElementById('posSearchInput');
+            if (el) {
+                el.focus();
+                el.setSelectionRange(el.value.length, el.value.length);
+            }
+        }
+
         function renderPOS() {
             const liveUser = db.users.find(u => u.id === currentUser.id) || currentUser;
-            const fisikList = db.products.filter(p => currentUser.role === 'admin' || p.ownerId === currentUser.ownerId || p.ownerId === currentUser.id);
-            const digitalList = db.digitalProducts.filter(p => p.visible !== false);
+            const pq = posSearch.trim().toLowerCase();
+            const fisikList = db.products.filter(p =>
+                (currentUser.role === 'admin' || p.ownerId === currentUser.ownerId || p.ownerId === currentUser.id) &&
+                (!pq || (p.name || '').toLowerCase().includes(pq) || (p.category || '').toLowerCase().includes(pq) || (p.sku || '').toLowerCase().includes(pq))
+            );
+            const digitalList = db.digitalProducts.filter(p =>
+                p.visible !== false &&
+                (!pq || (p.name || '').toLowerCase().includes(pq) || (p.code || '').toLowerCase().includes(pq))
+            );
             const total = cart.reduce((s, item) => s + (item.price * item.qty), 0);
 
             const balanceCard = currentUser.role === 'admin' ? `
@@ -705,21 +726,31 @@
                 ${balanceCard}
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
                     <div class="lg:col-span-2 space-y-4">
-                        <div class="inline-flex bg-white p-1.5 rounded-2xl border border-slate-200">
-                            <button onclick="posTab='fisik'; renderPage()" class="px-4 py-2 rounded-xl text-xs font-bold ${posTab === 'fisik' ? 'bg-indigo-600 text-white' : 'text-slate-600'}">Produk Toko (${fisikList.length})</button>
-                            <button onclick="posTab='digital'; renderPage()" class="px-4 py-2 rounded-xl text-xs font-bold ${posTab === 'digital' ? 'bg-indigo-600 text-white' : 'text-slate-600'}">Produk Digital (${digitalList.length})</button>
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div class="inline-flex bg-white p-1.5 rounded-2xl border border-slate-200">
+                                <button onclick="posTab='fisik'; renderPage()" class="px-4 py-2 rounded-xl text-xs font-bold ${posTab === 'fisik' ? 'bg-indigo-600 text-white' : 'text-slate-600'}">Produk Toko (${fisikList.length})</button>
+                                <button onclick="posTab='digital'; renderPage()" class="px-4 py-2 rounded-xl text-xs font-bold ${posTab === 'digital' ? 'bg-indigo-600 text-white' : 'text-slate-600'}">Produk Digital (${digitalList.length})</button>
+                            </div>
+                            <div class="relative flex-1 min-w-[200px]">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5"></i>
+                                <input id="posSearchInput" type="text" value="${posSearch}" oninput="onPosSearch(this.value)" placeholder="Cari nama produk, kategori, atau kode..." class="w-full pl-10 pr-4 py-2 rounded-2xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
                         </div>
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                            ${posTab === 'fisik' ? fisikList.map(p => {
+                            ${posTab === 'fisik' ? (fisikList.length === 0 ? `<div class="col-span-full text-center py-8 text-xs text-slate-400">Produk tidak ditemukan.</div>` : fisikList.map(p => {
                                 const stok = activeBranch === 'all'
                                     ? Object.values(p.stocks || {}).reduce((a, b) => a + Number(b || 0), 0)
                                     : Number((p.stocks || {})[activeBranch] || 0);
-                                return `<button onclick="addToCart('${p.id}')" class="bg-white p-4 rounded-2xl border border-slate-200 hover:border-indigo-500 text-left transition shadow-sm">
-                                    <div class="text-[10px] font-bold text-slate-400">${p.category} • Stok: ${stok}</div>
+                                const habis = stok <= 0;
+                                return `<button onclick="addToCart('${p.id}')" ${habis ? 'disabled' : ''} class="bg-white p-4 rounded-2xl border text-left transition shadow-sm ${habis ? 'border-rose-200 opacity-60 cursor-not-allowed bg-rose-50/30' : 'border-slate-200 hover:border-indigo-500'}">
+                                    <div class="flex items-center justify-between gap-1">
+                                        <span class="text-[10px] font-bold text-slate-400">${p.category}</span>
+                                        <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${habis ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${habis ? 'STOK HABIS' : 'Stok: ' + stok}</span>
+                                    </div>
                                     <div class="font-bold text-sm text-slate-800 mt-1">${p.name}</div>
                                     <div class="font-extrabold text-indigo-600 text-sm mt-2">${rupiah(p.price)}</div>
                                 </button>`;
-                            }).join('') : digitalList.slice(0, 12).map(p => `
+                            }).join('')) : digitalList.slice(0, 12).map(p => `
                                 <button onclick="selectedDigitalCode='${p.code}'; selectedDigitalCat='${p.cat}'; goPage('digital')" class="bg-white p-4 rounded-2xl border border-slate-200 hover:border-indigo-500 text-left transition shadow-sm">
                                     <div class="text-[10px] font-extrabold text-indigo-600">${p.code}</div>
                                     <div class="font-bold text-xs text-slate-800 mt-1">${p.name}</div>
@@ -764,17 +795,36 @@
         function addToCart(id) {
             const p = db.products.find(x => x.id === id);
             if (!p) return;
+            const stok = activeBranch === 'all'
+                ? Object.values(p.stocks || {}).reduce((a, b) => a + Number(b || 0), 0)
+                : Number((p.stocks || {})[activeBranch] || 0);
+            if (stok <= 0) {
+                return showToast(`Stok "${p.name}" sedang kosong!`, 'error');
+            }
             const ex = cart.find(c => c.id === id);
-            if (ex) ex.qty++;
-            else cart.push({ id: p.id, name: p.name, price: p.price, qty: 1 });
+            if (ex) {
+                if (ex.qty + 1 > stok) {
+                    return showToast(`Stok "${p.name}" hanya tersisa ${stok}!`, 'error');
+                }
+                ex.qty++;
+            } else {
+                cart.push({ id: p.id, name: p.name, price: p.price, costPrice: Number(p.costPrice || 0), qty: 1 });
+            }
             renderPage();
         }
 
         function checkoutPOS() {
             if (cart.length === 0) return showToast('Keranjang masih kosong!', 'error');
+            const bId = activeBranch === 'all' ? (getAccessibleBranches()[0]?.id || 'b1') : activeBranch;
+            for (const item of cart) {
+                const p = db.products.find(x => x.id === item.id);
+                const avail = p ? Number((p.stocks || {})[bId] || 0) : 0;
+                if (!p || avail <= 0 || item.qty > avail) {
+                    return showToast(`Checkout ditolak: stok "${item.name}" kosong atau tidak cukup (tersisa ${avail})!`, 'error');
+                }
+            }
             const total = cart.reduce((s, item) => s + (item.price * item.qty), 0);
             const method = document.getElementById('payMethod').value;
-            const bId = activeBranch === 'all' ? (getAccessibleBranches()[0]?.id || 'b1') : activeBranch;
             db.activeShifts = db.activeShifts || {};
             if (currentUser.role === 'kasir' && !db.activeShifts[currentUser.id]) {
                 db.activeShifts[currentUser.id] = {
@@ -820,12 +870,13 @@
             const items = [
                 { id: 'pos', label: 'Kasir (POS)', icon: 'shopping-cart', roles: ['admin', 'mitra', 'kasir'] },
                 { id: 'digital', label: 'Produk Digital (PPOB)', icon: 'zap', roles: ['admin', 'mitra', 'kasir'] },
+                { id: 'onlineStore', label: 'Toko Online', icon: 'globe', roles: ['admin', 'mitra', 'kasir'] },
                 { id: 'catalog', label: 'Katalog Harga', icon: 'book-open', roles: ['admin', 'mitra', 'kasir'] },
                 { id: 'products', label: 'Produk & Stok', icon: 'package', roles: ['admin', 'mitra'] },
                 { id: 'branches', label: 'Kelola Cabang', icon: 'map-pin', roles: ['admin', 'mitra'] },
                 { id: 'users', label: currentUser.role === 'admin' ? 'Mitra & Kasir' : 'Akun Kasir', icon: 'users', roles: ['admin', 'mitra'] },
                 { id: 'manageDigital', label: 'Kelola Produk Digital', icon: 'sliders-horizontal', roles: ['admin'] },
-                { id: 'reports', label: 'Laporan Penjualan', icon: 'bar-chart-3', roles: ['admin', 'mitra', 'kasir'] },
+                { id: 'reports', label: 'Laporan', icon: 'bar-chart-3', roles: ['admin', 'mitra', 'kasir'] },
                 { id: 'cashHistory', label: 'Saldo Kasir', icon: 'wallet', roles: ['admin', 'mitra', 'kasir'] },
                 { id: 'chatAdmin', label: currentUser.role === 'admin' ? 'Pesan / Chat' : (currentUser.role === 'kasir' ? 'Chat Admin Mitra' : 'Chat Super Admin'), icon: 'message-circle', roles: ['admin', 'mitra', 'kasir'] },
                 { id: 'profile', label: 'Profil & Toko', icon: 'user-circle', roles: ['admin', 'mitra', 'kasir'] },
@@ -845,7 +896,7 @@
                     </button>
                 </div>
             ` : '');
-            lucide.createIcons();
+            if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
         }
 
         function goPage(page) {
@@ -931,6 +982,60 @@
                             </div>
                         ` : ''}
                         <button onclick="openConfirmDigitalTx('${selected ? selected.code : ''}')" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs">Kirim Transaksi Sekarang</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ======================== 2B. TOKO ONLINE (KATALOG & ORDER WA) ========================
+        function renderOnlineStore() {
+            const owner = db.users.find(u => u.id === (currentUser.ownerId || currentUser.id)) || currentUser;
+            const storeName = owner.storeName || owner.name || 'Toko Online KasirPro';
+            const storePhone = String(owner.phone || '082269363656').replace(/^0/, '62').replace(/[^0-9]/g, '');
+            const fisikList = db.products.filter(p => currentUser.role === 'admin' || p.ownerId === currentUser.ownerId || p.ownerId === currentUser.id);
+            const shareUrl = `${window.location.origin}${window.location.pathname}?toko=${encodeURIComponent(owner.username || 'toko')}`;
+
+            return `
+                <div class="bg-gradient-to-r from-emerald-600 to-teal-600 rounded-3xl p-6 text-white flex flex-wrap items-center justify-between gap-4 shadow-lg shadow-emerald-200">
+                    <div>
+                        <div class="inline-flex items-center gap-1.5 bg-white/20 px-3 py-1 rounded-full text-[11px] font-bold mb-2">
+                            <i data-lucide="globe" class="w-3.5 h-3.5"></i> Toko Online Aktif
+                        </div>
+                        <h3 class="text-2xl font-extrabold">${storeName}</h3>
+                        <p class="text-emerald-100 text-xs mt-1">Bagikan katalog produk ke pelanggan & terima pesanan langsung lewat WhatsApp.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="navigator.clipboard.writeText('${shareUrl}'); showToast('Link Toko Online disalin!','success')" class="px-4 py-2.5 rounded-xl bg-white text-emerald-700 font-extrabold text-xs hover:bg-emerald-50 flex items-center gap-1.5"><i data-lucide="copy" class="w-3.5 h-3.5"></i> Salin Link Toko</button>
+                        <a href="https://wa.me/${storePhone}?text=${encodeURIComponent('Halo ' + storeName + ', saya ingin melihat katalog produk & memesan.')}" target="_blank" rel="noopener" class="px-4 py-2.5 rounded-xl bg-white/20 text-white font-extrabold text-xs hover:bg-white/30 flex items-center gap-1.5"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i> Tes WA Toko</a>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-3xl border border-slate-200 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="font-extrabold text-sm text-slate-800">Etalase Produk Toko Online (${fisikList.length})</h4>
+                        <span class="text-xs text-slate-500">Produk dengan stok 0 otomatis ditandai <b>Habis</b>.</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        ${fisikList.length === 0 ? `<div class="col-span-full text-center py-8 text-xs text-slate-400">Belum ada produk di etalase toko online.</div>` : fisikList.map(p => {
+                            const stok = Object.values(p.stocks || {}).reduce((a, b) => a + Number(b || 0), 0);
+                            const waMsg = encodeURIComponent(`Halo ${storeName}, saya mau pesan:\n- ${p.name} (${rupiah(p.price)})\nApakah masih tersedia?`);
+                            return `
+                                <div class="p-4 rounded-2xl border border-slate-200 flex flex-col justify-between gap-3 bg-slate-50/40">
+                                    <div>
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="text-[10px] font-bold text-slate-500 uppercase">${p.category || 'Umum'}</span>
+                                            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${stok > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${stok > 0 ? 'Tersedia: ' + stok : 'Habis'}</span>
+                                        </div>
+                                        <div class="font-extrabold text-sm text-slate-800 mt-2">${p.name}</div>
+                                        <div class="font-extrabold text-indigo-600 text-base mt-1">${rupiah(p.price)}</div>
+                                    </div>
+                                    ${stok > 0
+                                        ? `<a href="https://wa.me/${storePhone}?text=${waMsg}" target="_blank" rel="noopener" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-center font-extrabold text-xs">Pesan via WhatsApp</a>`
+                                        : `<button disabled class="w-full py-2.5 rounded-xl bg-slate-200 text-slate-500 font-bold text-xs cursor-not-allowed">Stok Habis</button>`
+                                    }
+                                </div>
+                            `;
+                        }).join('')}
                     </div>
                 </div>
             `;
@@ -1063,6 +1168,7 @@
                         <label class="px-3.5 py-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-xs font-bold hover:bg-sky-100 cursor-pointer">
                             Impor Excel <input type="file" accept=".xlsx,.xls,.csv" onchange="importProductsExcel(event)" class="hidden">
                         </label>
+                        <button onclick="openDeleteEmptyStockModal()" class="px-3.5 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold hover:bg-rose-100">Hapus Stok Kosong</button>
                         <button onclick="openAddProductModal()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">+ Tambah Produk</button>
                     </div>
                 </div>
@@ -1073,6 +1179,7 @@
                             <tr>
                                 <th class="p-4">Produk</th>
                                 <th class="p-4">Kategori</th>
+                                <th class="p-4">HPP (Modal)</th>
                                 <th class="p-4">Harga Jual</th>
                                 <th class="p-4 text-center">Stok</th>
                                 <th class="p-4 text-right">Aksi</th>
@@ -1086,6 +1193,7 @@
                                 return `<tr>
                                     <td class="p-4 font-bold text-slate-800">${p.name}</td>
                                     <td class="p-4 text-slate-500">${p.category}</td>
+                                    <td class="p-4 font-semibold text-amber-600">${rupiah(p.costPrice || 0)}</td>
                                     <td class="p-4 font-extrabold text-indigo-600">${rupiah(p.price)}</td>
                                     <td class="p-4 text-center">
                                         <div class="inline-flex items-center gap-2">
@@ -1095,7 +1203,7 @@
                                         </div>
                                     </td>
                                     <td class="p-4 text-right space-x-2 whitespace-nowrap">
-                                        <button onclick="openEditProductModal('${p.id}')" class="text-indigo-600 font-bold hover:underline">Ubah Harga</button>
+                                        <button onclick="openEditProductModal('${p.id}')" class="text-indigo-600 font-bold hover:underline">Ubah Harga/HPP</button>
                                         <button onclick="deleteProduct('${p.id}')" class="text-rose-500 font-bold hover:underline">Hapus</button>
                                     </td>
                                 </tr>`;
@@ -1157,6 +1265,7 @@
                 <form onsubmit="saveNewProduct(event)" class="space-y-3">
                     <input id="newProdName" type="text" required placeholder="Nama Produk" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
                     <input id="newProdCat" type="text" required placeholder="Kategori (cth: Minuman)" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    <input id="newProdCost" type="number" min="0" value="0" required placeholder="HPP / Harga Modal (Rp)" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
                     <input id="newProdPrice" type="number" required placeholder="Harga Jual (Rp)" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
                     <input id="newProdStock" type="number" value="0" placeholder="Stok Awal" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
                     <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs">Simpan Produk</button>
@@ -1174,6 +1283,7 @@
                 sku: 'SKU' + Date.now().toString().slice(-4),
                 name: pName,
                 category: document.getElementById('newProdCat').value.trim(),
+                costPrice: Number(document.getElementById('newProdCost').value || 0),
                 price: Number(document.getElementById('newProdPrice').value || 0),
                 stocks: { [bId]: initStock },
                 ownerId: currentUser.role === 'mitra' ? currentUser.id : 'u_mitra'
@@ -1186,70 +1296,30 @@
             renderPage();
             showToast('Produk baru berhasil ditambahkan!', 'success');
         }
-        function downloadExcelTemplate() {
-            const sample = [
-                { 'Nama Produk': 'Es Teh Manis', 'Kategori': 'Minuman', 'Harga Jual': 8000, 'Stok': 50 },
-                { 'Nama Produk': 'Nasi Goreng Spesial', 'Kategori': 'Makanan', 'Harga Jual': 22000, 'Stok': 30 }
-            ];
-            const ws = XLSX.utils.json_to_sheet(sample);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Template_Produk');
-            XLSX.writeFile(wb, 'template-produk-kasirpro.xlsx');
-            showToast('Template Excel berhasil diunduh!', 'success');
-        }
-
-        function exportProductsExcel() {
-            const rows = db.products.map(p => ({
-                'Nama Produk': p.name,
-                'Kategori': p.category,
-                'Harga Jual': Number(p.price || 0),
-                'Stok': Object.values(p.stocks || {}).reduce((a, b) => a + Number(b || 0), 0)
-            }));
-            const ws = XLSX.utils.json_to_sheet(rows);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Data_Produk');
-            XLSX.writeFile(wb, 'data-produk-kasirpro.xlsx');
-            showToast('Data produk berhasil diekspor ke Excel!', 'success');
-        }
-
-        function importProductsExcel(e) {
-            const file = e.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = ev => {
-                try {
-                    const data = new Uint8Array(ev.target.result);
-                    const wb = XLSX.read(data, { type: 'array' });
-                    const ws = wb.Sheets[wb.SheetNames[0]];
-                    const rows = XLSX.utils.sheet_to_json(ws);
-                    let count = 0;
-                    const bId = activeBranch === 'all' ? (getAccessibleBranches()[0]?.id || 'b1') : activeBranch;
-                    rows.forEach(r => {
-                        const name = (r['Nama Produk'] || r['nama'] || r['Nama'] || '').toString().trim();
-                        if (!name) return;
-                        const category = (r['Kategori'] || r['kategori'] || 'Umum').toString().trim();
-                        const price = Number(r['Harga Jual'] || r['harga'] || r['Harga'] || 0);
-                        const stock = Number(r['Stok'] || r['stok'] || 0);
-                        db.products.push({
-                            id: 'p_' + Date.now() + Math.random().toString(36).slice(2, 5),
-                            sku: 'XLS',
-                            name,
-                            category,
-                            price,
-                            stocks: { [bId]: stock },
-                            ownerId: currentUser.role === 'mitra' ? currentUser.id : 'u_mitra'
-                        });
-                        if (stock > 0) addStockHistory(name, 'in', stock, 'Impor Excel', bId);
-                        count++;
-                    });
-                    saveDB();
-                    renderPage();
-                    showToast(`${count} produk berhasil diimpor dari Excel!`, 'success');
-                } catch (err) {
-                    showToast('Gagal membaca file Excel. Gunakan Template Excel.', 'error');
-                }
-            };
-            reader.readAsArrayBuffer(file);
+        function openEditProductModal(id) {
+            const p = db.products.find(x => x.id === id);
+            if (!p) return;
+            openModal('Ubah Produk & HPP', `
+                <form onsubmit="saveEditProduct(event, '${id}')" class="space-y-3 text-xs">
+                    <div>
+                        <label class="block font-bold text-slate-500 mb-1">Nama Produk</label>
+                        <input id="editProdName" type="text" required value="${p.name}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-500 mb-1">Kategori</label>
+                        <input id="editProdCat" type="text" required value="${p.category || ''}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-500 mb-1">HPP / Harga Modal (Rp)</label>
+                        <input id="editProdCost" type="number" min="0" required value="${Number(p.costPrice || 0)}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-500 mb-1">Harga Jual (Rp)</label>
+                        <input id="editProdPrice" type="number" min="0" required value="${Number(p.price || 0)}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs">Simpan Perubahan</button>
+                </form>
+            `);
         }
 
         function saveEditProduct(e, id) {
@@ -1258,84 +1328,346 @@
             if (p) {
                 p.name = document.getElementById('editProdName').value.trim();
                 p.category = document.getElementById('editProdCat').value.trim();
+                p.costPrice = Number(document.getElementById('editProdCost').value || 0);
                 p.price = Number(document.getElementById('editProdPrice').value || 0);
             }
             saveDB();
             closeModal();
             renderPage();
-            showToast('Produk diperbarui!', 'success');
+            showToast('Produk & HPP diperbarui!', 'success');
         }
+        // ======================== 8. LAPORAN (LENGKAP DENGAN SUB-MENU) ========================
+        function renderReports() {
+            const myBranchIds = getAccessibleBranches().map(b => b.id);
+            const myCashierIds = db.users
+                .filter(u => u.role === 'kasir' && u.ownerId === currentUser.id)
+                .map(u => u.id);
 
-        function deleteProduct(id) {
-            db.products = db.products.filter(x => x.id !== id);
-            saveDB();
-            renderPage();
-            showToast('Produk dihapus.', 'info');
-        }
+            const matchBranch = (branchId) => activeBranch === 'all' || !branchId || branchId === activeBranch;
 
-        function exportProductsCSV() {
-            const rows = [['Nama Produk', 'Kategori', 'Harga Jual', 'Total Stok']];
-            db.products.forEach(p => {
-                const stok = Object.values(p.stocks || {}).reduce((a, b) => a + Number(b || 0), 0);
-                rows.push([`"${p.name}"`, `"${p.category}"`, p.price, stok]);
+            const visibleSales = (db.sales || []).filter(s => {
+                const roleOk = currentUser.role === 'admin'
+                    ? true
+                    : currentUser.role === 'mitra'
+                    ? (s.userId === currentUser.id || myCashierIds.includes(s.userId) || myBranchIds.includes(s.branchId))
+                    : (s.userId === currentUser.id);
+                return roleOk && matchBranch(s.branchId);
             });
-            const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = 'produk-kasirpro.csv';
-            a.click();
-        }
 
-        function importProductsCSV(e) {
-            const file = e.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = ev => {
-                const lines = ev.target.result.split(/\r?\n/).slice(1);
-                let count = 0;
-                const bId = activeBranch === 'all' ? (getAccessibleBranches()[0]?.id || 'b1') : activeBranch;
-                lines.forEach(line => {
-                    if (!line.trim()) return;
-                    const cols = line.split(',').map(c => c.replace(/^"|"$/g, '').trim());
-                    if (cols[0]) {
-                        db.products.push({
-                            id: 'p_' + Date.now() + Math.random().toString(36).slice(2, 5),
-                            sku: 'IMP',
-                            name: cols[0],
-                            category: cols[1] || 'Umum',
-                            price: Number(cols[2] || 0),
-                            stocks: { [bId]: Number(cols[3] || 0) },
-                            ownerId: currentUser.role === 'mitra' ? currentUser.id : 'u_mitra'
-                        });
-                        count++;
-                    }
+            const activeSales = visibleSales.filter(s => s.status !== 'cancelled');
+            const totalOmzet = activeSales.reduce((s, x) => s + Number(x.total || 0), 0);
+            const totalHPP = activeSales.reduce((sum, sale) => {
+                return sum + (sale.items || []).reduce((isum, it) => {
+                    const p = db.products.find(x => x.id === it.id);
+                    const cost = it.costPrice !== undefined ? Number(it.costPrice) : Number(p ? (p.costPrice || 0) : 0);
+                    return isum + (cost * Number(it.qty || 0));
+                }, 0);
+            }, 0);
+            const labaKotorToko = totalOmzet - totalHPP;
+            const pendingCancels = visibleSales.filter(s => s.status === 'cancel_requested').length;
+
+            const visibleDigital = (db.digitalTx || []).filter(d => {
+                if (currentUser.role === 'admin') return true;
+                if (currentUser.role === 'mitra') return d.userId === currentUser.id || myCashierIds.includes(d.userId);
+                return d.userId === currentUser.id;
+            });
+            const totalDigital = visibleDigital.reduce((s, x) => s + Number(x.price || 0), 0);
+            const totalDigitalHPP = visibleDigital.reduce((s, x) => {
+                const dp = db.digitalProducts.find(p => p.code === x.code);
+                return s + Number(dp ? (dp.basePrice || 0) : 0);
+            }, 0);
+            const labaDigital = totalDigital - totalDigitalHPP;
+
+            const visibleProducts = (db.products || []).filter(p => currentUser.role === 'admin' || p.ownerId === currentUser.ownerId || p.ownerId === currentUser.id);
+            const visibleMutations = (db.cashMutations || []).filter(m => {
+                if (currentUser.role === 'admin') return true;
+                if (currentUser.role === 'mitra') return m.userId === currentUser.id || myCashierIds.includes(m.userId);
+                return m.userId === currentUser.id;
+            });
+            const visibleShifts = (db.cashShifts || []).filter(sh => {
+                const roleOk = currentUser.role === 'admin'
+                    ? true
+                    : currentUser.role === 'mitra'
+                    ? (sh.userId === currentUser.id || myCashierIds.includes(sh.userId) || myBranchIds.includes(sh.branchId))
+                    : (sh.userId === currentUser.id);
+                return roleOk && matchBranch(sh.branchId);
+            });
+
+            const scopeText = currentUser.role === 'admin'
+                ? (activeBranch === 'all' ? 'Semua Mitra & Semua Cabang' : `Cabang: ${db.branches.find(b => b.id === activeBranch)?.name || '-'}`)
+                : (activeBranch === 'all' ? 'Semua Cabang Anda' : `Cabang: ${db.branches.find(b => b.id === activeBranch)?.name || '-'}`);
+
+            const subTabs = [
+                { id: 'penjualan', label: 'Penjualan' },
+                { id: 'terlaris', label: 'Produk Terlaris' },
+                { id: 'stok_menipis', label: 'Stok Menipis' },
+                { id: 'tutup_kasir', label: 'Riwayat Tutup Kasir' },
+                { id: 'saldo_mutasi', label: 'Saldo & Mutasi Kas Laci' },
+                { id: 'omzet_laba', label: 'Omzet & Laba/Rugi' },
+                { id: 'aset', label: 'Laporan Aset' }
+            ];
+
+            let tabContent = '';
+            if (reportSubTab === 'penjualan') {
+                tabContent = `
+                    <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+                        <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Riwayat Transaksi Produk Toko (POS)</div>
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 text-slate-500 uppercase">
+                                <tr>
+                                    <th class="p-4">ID / Tanggal</th>
+                                    <th class="p-4">Kasir</th>
+                                    <th class="p-4">Metode</th>
+                                    <th class="p-4">Status</th>
+                                    <th class="p-4 text-right">Total</th>
+                                    <th class="p-4 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${visibleSales.length === 0 ? `<tr><td colspan="6" class="p-6 text-center text-slate-400">Belum ada transaksi.</td></tr>` : visibleSales.map(s => {
+                                    const st = s.status || 'completed';
+                                    const badge = st === 'cancelled'
+                                        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700">DIBATALKAN</span>`
+                                        : st === 'cancel_requested'
+                                        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-700">AJUKAN BATAL</span>`
+                                        : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700">SELESAI</span>`;
+                                    return `<tr>
+                                        <td class="p-4"><div class="font-extrabold text-slate-800">${s.id}</div><div class="text-[10px] text-slate-400">${s.date}</div></td>
+                                        <td class="p-4 font-bold">${s.userName}</td>
+                                        <td class="p-4">${s.method}</td>
+                                        <td class="p-4">${badge}</td>
+                                        <td class="p-4 text-right font-extrabold ${st === 'cancelled' ? 'line-through text-slate-400' : 'text-indigo-600'}">${rupiah(s.total)}</td>
+                                        <td class="p-4 text-right space-x-2 whitespace-nowrap">
+                                            <button onclick="openSaleDetailModal('${s.id}')" class="text-indigo-600 font-bold hover:underline">Lihat Nota</button>
+                                            ${currentUser.role === 'kasir' && st === 'completed' ? `<button onclick="openRequestCancelModal('${s.id}')" class="text-amber-600 font-bold hover:underline">Ajukan Batal</button>` : ''}
+                                            ${(currentUser.role === 'admin' || currentUser.role === 'mitra') && st === 'cancel_requested' ? `
+                                                <button onclick="approveCancelSale('${s.id}')" class="text-rose-600 font-bold hover:underline">Setujui Batal</button>
+                                                <button onclick="rejectCancelSale('${s.id}')" class="text-slate-500 font-bold hover:underline">Tolak</button>
+                                            ` : ''}
+                                            ${(currentUser.role === 'admin' || currentUser.role === 'mitra') && st === 'completed' ? `<button onclick="approveCancelSale('${s.id}')" class="text-rose-500 font-bold hover:underline">Batalkan</button>` : ''}
+                                        </td>
+                                    </tr>`;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+                        <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Riwayat Transaksi Produk Digital (PPOB)</div>
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 text-slate-500 uppercase">
+                                <tr>
+                                    <th class="p-4">ID / Tanggal</th>
+                                    <th class="p-4">Produk</th>
+                                    <th class="p-4">Tujuan</th>
+                                    <th class="p-4">Oleh</th>
+                                    <th class="p-4">Status</th>
+                                    <th class="p-4 text-right">Nominal</th>
+                                    <th class="p-4 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${visibleDigital.length === 0 ? `<tr><td colspan="7" class="p-6 text-center text-slate-400">Belum ada transaksi PPOB.</td></tr>` : visibleDigital.map(d => `
+                                    <tr>
+                                        <td class="p-4"><div class="font-extrabold text-slate-800">${d.id}</div><div class="text-[10px] text-slate-400">${d.date}</div></td>
+                                        <td class="p-4"><div class="font-bold text-slate-800">${d.name}</div><div class="text-[10px] text-indigo-600 font-extrabold">${d.code}</div></td>
+                                        <td class="p-4 font-mono font-bold text-slate-700">${d.target}</td>
+                                        <td class="p-4 font-semibold">${d.userName || '-'}</td>
+                                        <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700">${d.status || 'SUKSES'}</span></td>
+                                        <td class="p-4 text-right font-extrabold text-emerald-600">${rupiah(d.price)}</td>
+                                        <td class="p-4 text-right whitespace-nowrap"><button onclick="openDigitalReceiptModal('${d.id}')" class="text-indigo-600 font-bold hover:underline">Lihat Nota</button></td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+            } else if (reportSubTab === 'terlaris') {
+                const map = {};
+                activeSales.forEach(s => {
+                    (s.items || []).forEach(it => {
+                        if (!map[it.name]) map[it.name] = { name: it.name, qty: 0, revenue: 0, profit: 0 };
+                        const p = db.products.find(x => x.id === it.id);
+                        const cost = it.costPrice !== undefined ? Number(it.costPrice) : Number(p ? (p.costPrice || 0) : 0);
+                        map[it.name].qty += Number(it.qty || 0);
+                        map[it.name].revenue += Number(it.price || 0) * Number(it.qty || 0);
+                        map[it.name].profit += (Number(it.price || 0) - cost) * Number(it.qty || 0);
+                    });
                 });
-                saveDB();
-                renderPage();
-                showToast(`${count} produk berhasil diimpor!`, 'success');
-            };
-            reader.readAsText(file);
-        }
+                const ranked = Object.values(map).sort((a, b) => b.qty - a.qty);
+                tabContent = `
+                    <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+                        <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Laporan Produk Terlaris</div>
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 text-slate-500 uppercase">
+                                <tr><th class="p-4">Peringkat</th><th class="p-4">Nama Produk</th><th class="p-4 text-center">Terjual</th><th class="p-4 text-right">Omzet</th><th class="p-4 text-right">Laba Kotor</th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${ranked.length === 0 ? `<tr><td colspan="5" class="p-6 text-center text-slate-400">Belum ada data penjualan.</td></tr>` : ranked.map((r, i) => `
+                                    <tr>
+                                        <td class="p-4 font-extrabold text-indigo-600">#${i + 1}</td>
+                                        <td class="p-4 font-bold text-slate-800">${r.name}</td>
+                                        <td class="p-4 text-center font-extrabold">${r.qty} pcs</td>
+                                        <td class="p-4 text-right font-bold">${rupiah(r.revenue)}</td>
+                                        <td class="p-4 text-right font-extrabold text-emerald-600">${rupiah(r.profit)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+            } else if (reportSubTab === 'stok_menipis') {
+                const lowList = visibleProducts.map(p => {
+                    const stok = activeBranch === 'all'
+                        ? Object.values(p.stocks || {}).reduce((a, b) => a + Number(b || 0), 0)
+                        : Number((p.stocks || {})[activeBranch] || 0);
+                    return { ...p, stok };
+                }).filter(p => p.stok <= 10).sort((a, b) => a.stok - b.stok);
+                tabContent = `
+                    <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+                        <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Laporan Stok Menipis (Stok &le; 10)</div>
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 text-slate-500 uppercase">
+                                <tr><th class="p-4">Produk</th><th class="p-4">Kategori</th><th class="p-4 text-center">Sisa Stok</th><th class="p-4 text-right">Status</th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${lowList.length === 0 ? `<tr><td colspan="4" class="p-6 text-center text-emerald-600 font-bold">Semua stok produk aman (&gt; 10).</td></tr>` : lowList.map(p => `
+                                    <tr>
+                                        <td class="p-4 font-bold text-slate-800">${p.name}</td>
+                                        <td class="p-4 text-slate-500">${p.category || 'Umum'}</td>
+                                        <td class="p-4 text-center font-extrabold ${p.stok <= 0 ? 'text-rose-600' : 'text-amber-600'}">${p.stok}</td>
+                                        <td class="p-4 text-right"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${p.stok <= 0 ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}">${p.stok <= 0 ? 'HABIS' : 'MENIPIS'}</span></td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+            } else if (reportSubTab === 'tutup_kasir') {
+                tabContent = `
+                    <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+                        <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Riwayat Laporan Tutup Kasir (${visibleShifts.length})</div>
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 text-slate-500 uppercase">
+                                <tr><th class="p-4">Shift</th><th class="p-4">Waktu Buka</th><th class="p-4">Waktu Tutup</th><th class="p-4">Kasir</th><th class="p-4">Modal Awal</th><th class="p-4">Tunai</th><th class="p-4">Fisik</th><th class="p-4 text-right">Selisih</th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${visibleShifts.length === 0 ? `<tr><td colspan="8" class="p-6 text-center text-slate-400">Belum ada riwayat tutup kasir.</td></tr>` : visibleShifts.map(s => `
+                                    <tr>
+                                        <td class="p-4 font-extrabold text-slate-800">${s.id}</td>
+                                        <td class="p-4 text-[11px] text-emerald-700 font-semibold">${s.openedAt || '-'}</td>
+                                        <td class="p-4 text-[11px] text-slate-500 font-semibold">${s.closedAt || '-'}</td>
+                                        <td class="p-4 font-bold">${s.userName || '-'}</td>
+                                        <td class="p-4">${rupiah(s.openingCash)}</td>
+                                        <td class="p-4 text-emerald-600 font-bold">${rupiah(s.cashSales)}</td>
+                                        <td class="p-4 font-extrabold">${rupiah(s.actualCash)}</td>
+                                        <td class="p-4 text-right font-extrabold ${s.diff === 0 ? 'text-emerald-600' : (s.diff > 0 ? 'text-indigo-600' : 'text-rose-600')}">${s.diff === 0 ? 'Pas (Rp 0)' : rupiah(s.diff)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+            } else if (reportSubTab === 'saldo_mutasi') {
+                const totalIn = visibleMutations.filter(m => m.type === 'in').reduce((a, b) => a + Number(b.amount || 0), 0);
+                const totalOut = visibleMutations.filter(m => m.type === 'out').reduce((a, b) => a + Number(b.amount || 0), 0);
+                tabContent = `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="bg-white p-5 rounded-3xl border border-slate-200"><div class="text-xs text-slate-500 font-bold">Total Kas Masuk Manual</div><div class="text-2xl font-extrabold text-emerald-600 mt-1">${rupiah(totalIn)}</div></div>
+                        <div class="bg-white p-5 rounded-3xl border border-slate-200"><div class="text-xs text-slate-500 font-bold">Total Kas Keluar Manual</div><div class="text-2xl font-extrabold text-rose-600 mt-1">${rupiah(totalOut)}</div></div>
+                    </div>
+                    <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+                        <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Laporan Riwayat Saldo & Mutasi Kas Laci</div>
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 text-slate-500 uppercase">
+                                <tr><th class="p-4">Tanggal / Kasir</th><th class="p-4">Jenis</th><th class="p-4">Keterangan</th><th class="p-4 text-right">Nominal</th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${visibleMutations.length === 0 ? `<tr><td colspan="4" class="p-6 text-center text-slate-400">Belum ada mutasi kas laci.</td></tr>` : visibleMutations.map(m => `
+                                    <tr>
+                                        <td class="p-4"><div class="font-bold text-slate-800">${m.userName || '-'}</div><div class="text-[10px] text-slate-400">${m.date}</div></td>
+                                        <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${m.type === 'in' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${m.type === 'in' ? 'MASUK' : 'KELUAR'}</span></td>
+                                        <td class="p-4 text-slate-700">${m.note || '-'}</td>
+                                        <td class="p-4 text-right font-extrabold ${m.type === 'in' ? 'text-emerald-600' : 'text-rose-600'}">${m.type === 'in' ? '+' : '-'}${rupiah(m.amount)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+            } else if (reportSubTab === 'omzet_laba') {
+                const totalOut = visibleMutations.filter(m => m.type === 'out').reduce((a, b) => a + Number(b.amount || 0), 0);
+                const labaBersih = (labaKotorToko + labaDigital) - totalOut;
+                tabContent = `
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="bg-white p-5 rounded-3xl border border-slate-200"><div class="text-xs text-slate-500 font-bold">Total Omzet Gabungan</div><div class="text-2xl font-extrabold text-indigo-600 mt-1">${rupiah(totalOmzet + totalDigital)}</div></div>
+                        <div class="bg-white p-5 rounded-3xl border border-slate-200"><div class="text-xs text-slate-500 font-bold">Total HPP (Modal Terjual)</div><div class="text-2xl font-extrabold text-amber-600 mt-1">${rupiah(totalHPP + totalDigitalHPP)}</div></div>
+                        <div class="bg-white p-5 rounded-3xl border border-slate-200"><div class="text-xs text-slate-500 font-bold">Laba Bersih Estimasi</div><div class="text-2xl font-extrabold ${labaBersih >= 0 ? 'text-emerald-600' : 'text-rose-600'} mt-1">${rupiah(labaBersih)}</div></div>
+                    </div>
+                    <div class="bg-white p-5 rounded-3xl border border-slate-200 space-y-2 text-xs">
+                        <div class="font-extrabold text-sm text-slate-800 mb-2">Rincian Laba / Rugi (${scopeText})</div>
+                        <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Penjualan Produk Toko (POS)</span><b class="text-indigo-600">${rupiah(totalOmzet)}</b></div>
+                        <div class="flex justify-between py-1.5 border-b border-slate-100"><span>HPP Produk Toko</span><b class="text-amber-600">- ${rupiah(totalHPP)}</b></div>
+                        <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Laba Kotor Produk Toko</span><b class="text-emerald-600">${rupiah(labaKotorToko)}</b></div>
+                        <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Penjualan Produk Digital (PPOB)</span><b class="text-indigo-600">${rupiah(totalDigital)}</b></div>
+                        <div class="flex justify-between py-1.5 border-b border-slate-100"><span>HPP / Modal Server PPOB</span><b class="text-amber-600">- ${rupiah(totalDigitalHPP)}</b></div>
+                        <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Laba Kotor PPOB</span><b class="text-emerald-600">${rupiah(labaDigital)}</b></div>
+                        <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Pengeluaran Operasional / Kas Keluar</span><b class="text-rose-600">- ${rupiah(totalOut)}</b></div>
+                        <div class="flex justify-between pt-2 text-sm font-extrabold"><span>LABA / RUGI BERSIH</span><span class="${labaBersih >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${rupiah(labaBersih)}</span></div>
+                    </div>
+                `;
+            } else if (reportSubTab === 'aset') {
+                let totalAssetHPP = 0;
+                let totalAssetJual = 0;
+                const rows = visibleProducts.map(p => {
+                    const stok = activeBranch === 'all'
+                        ? Object.values(p.stocks || {}).reduce((a, b) => a + Number(b || 0), 0)
+                        : Number((p.stocks || {})[activeBranch] || 0);
+                    const valHpp = stok * Number(p.costPrice || 0);
+                    const valJual = stok * Number(p.price || 0);
+                    totalAssetHPP += valHpp;
+                    totalAssetJual += valJual;
+                    return { ...p, stok, valHpp, valJual };
+                });
+                tabContent = `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="bg-white p-5 rounded-3xl border border-slate-200"><div class="text-xs text-slate-500 font-bold">Total Nilai Aset (Berdasarkan HPP/Modal)</div><div class="text-2xl font-extrabold text-amber-600 mt-1">${rupiah(totalAssetHPP)}</div></div>
+                        <div class="bg-white p-5 rounded-3xl border border-slate-200"><div class="text-xs text-slate-500 font-bold">Potensi Nilai Jual Aset</div><div class="text-2xl font-extrabold text-emerald-600 mt-1">${rupiah(totalAssetJual)}</div></div>
+                    </div>
+                    <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+                        <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Rincian Aset Stok Produk (${scopeText})</div>
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 text-slate-500 uppercase">
+                                <tr><th class="p-4">Produk</th><th class="p-4 text-center">Stok</th><th class="p-4 text-right">HPP / pcs</th><th class="p-4 text-right">Nilai Aset (HPP)</th><th class="p-4 text-right">Nilai Jual</th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${rows.length === 0 ? `<tr><td colspan="5" class="p-6 text-center text-slate-400">Belum ada produk.</td></tr>` : rows.map(r => `
+                                    <tr>
+                                        <td class="p-4 font-bold text-slate-800">${r.name}</td>
+                                        <td class="p-4 text-center font-bold">${r.stok}</td>
+                                        <td class="p-4 text-right text-amber-600 font-semibold">${rupiah(r.costPrice || 0)}</td>
+                                        <td class="p-4 text-right font-extrabold text-slate-800">${rupiah(r.valHpp)}</td>
+                                        <td class="p-4 text-right font-extrabold text-emerald-600">${rupiah(r.valJual)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+            }
 
-        // ======================== 5. KELOLA CABANG ========================
-        function renderBranches() {
-            const list = getAccessibleBranches();
             return `
-                <div class="flex items-center justify-between">
-                    <div class="text-xs text-slate-500">Kelola daftar cabang toko Anda.</div>
-                    <button onclick="openAddBranchModal()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ Tambah Cabang</button>
+                <div class="bg-white p-4 rounded-3xl border border-slate-200 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="text-xs font-semibold text-slate-600">Cakupan Laporan: <b class="text-indigo-600">${scopeText}</b></div>
+                        ${pendingCancels > 0 ? `<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 text-[10px] font-extrabold">${pendingCancels} Pengajuan Batal Menunggu</span>` : ''}
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        ${subTabs.map(t => `
+                            <button onclick="reportSubTab='${t.id}'; renderPage()" class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${reportSubTab === t.id ? 'bg-indigo-600 text-white shadow' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${t.label}</button>
+                        `).join('')}
+                    </div>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    ${list.map(b => `
-                        <div class="bg-white p-5 rounded-3xl border border-slate-200 flex items-center justify-between">
-                            <div>
-                                <div class="font-extrabold text-sm text-slate-800">${b.name}</div>
-                                <div class="text-[11px] text-slate-400 mt-0.5">ID: ${b.id}</div>
-                            </div>
-                            <button onclick="deleteBranch('${b.id}')" class="text-xs font-bold text-rose-500 hover:underline">Hapus</button>
-                        </div>
-                    `).join('')}
-                </div>
+                ${tabContent}
             `;
         }
 
@@ -2470,7 +2802,9 @@
                     <table class="w-full text-left text-xs">
                         <thead class="bg-slate-50 text-slate-500 uppercase">
                             <tr>
-                                <th class="p-4">Shift / Waktu Tutup</th>
+                                <th class="p-4">Shift</th>
+                                <th class="p-4">Waktu Buka</th>
+                                <th class="p-4">Waktu Tutup</th>
                                 <th class="p-4">Kasir</th>
                                 <th class="p-4">Modal Awal</th>
                                 <th class="p-4">Penjualan Tunai</th>
@@ -2479,12 +2813,11 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            ${shifts.length === 0 ? `<tr><td colspan="6" class="p-6 text-center text-slate-400">Belum ada riwayat tutup kasir.</td></tr>` : shifts.map(s => `
+                            ${shifts.length === 0 ? `<tr><td colspan="8" class="p-6 text-center text-slate-400">Belum ada riwayat tutup kasir.</td></tr>` : shifts.map(s => `
                                 <tr>
-                                    <td class="p-4">
-                                        <div class="font-extrabold text-slate-800">${s.id}</div>
-                                        <div class="text-[10px] text-slate-400">${s.closedAt || '-'}</div>
-                                    </td>
+                                    <td class="p-4 font-extrabold text-slate-800">${s.id}</td>
+                                    <td class="p-4 text-[11px] text-emerald-700 font-semibold">${s.openedAt || '-'}</td>
+                                    <td class="p-4 text-[11px] text-slate-500 font-semibold">${s.closedAt || '-'}</td>
                                     <td class="p-4 font-bold">${s.userName || '-'}</td>
                                     <td class="p-4">${rupiah(s.openingCash)}</td>
                                     <td class="p-4 text-emerald-600 font-bold">${rupiah(s.cashSales)}</td>
