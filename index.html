@@ -1024,9 +1024,11 @@
         }
 
         // ======================== 4. PRODUK & STOK ========================
-        function addStockHistory(productName, type, qty, note, branchId) {
+        function addStockHistory(productName, type, qty, note, branchId, ownerId) {
             db.stockHistory = db.stockHistory || [];
-            const bName = (db.branches.find(b => b.id === branchId) || {}).name || '-';
+            const bObj = db.branches.find(b => b.id === branchId);
+            const bName = bObj ? bObj.name : '-';
+            const resolvedOwnerId = ownerId || (bObj && bObj.ownerId) || (currentUser ? (currentUser.ownerId || currentUser.id) : 'u_admin');
             db.stockHistory.unshift({
                 id: 'STK-' + Date.now().toString().slice(-6) + Math.floor(Math.random() * 10),
                 date: new Date().toLocaleString('id-ID'),
@@ -1034,7 +1036,10 @@
                 type, // 'in' atau 'out'
                 qty: Number(qty || 0),
                 note: note || '-',
+                branchId: branchId || '',
                 branchName: bName,
+                ownerId: resolvedOwnerId,
+                userId: currentUser ? currentUser.id : '',
                 userName: currentUser ? currentUser.name : 'Sistem'
             });
         }
@@ -1042,7 +1047,12 @@
         function renderProducts() {
             const list = db.products.filter(p => currentUser.role === 'admin' || p.ownerId === currentUser.ownerId || p.ownerId === currentUser.id);
             const targetBranchName = activeBranch === 'all' ? 'Semua Cabang (Total)' : (db.branches.find(b => b.id === activeBranch)?.name || '-');
-            const historyList = (db.stockHistory || []).slice(0, 50);
+            const myBranchIds = getAccessibleBranches().map(b => b.id);
+            const historyList = (db.stockHistory || []).filter(h => {
+                if (currentUser.role === 'admin') return true;
+                if (h.ownerId) return h.ownerId === currentUser.id || h.ownerId === currentUser.ownerId;
+                return h.userId === currentUser.id || (h.branchId && myBranchIds.includes(h.branchId));
+            }).slice(0, 50);
 
             return `
                 <div class="flex flex-wrap items-center justify-between gap-3">
