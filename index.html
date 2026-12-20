@@ -639,6 +639,7 @@
                         <div class="text-2xl font-extrabold mt-0.5">${rupiah(bal)}</div>
                     </div>
                     <div class="flex gap-2">
+                        ${liveUser.role === 'admin' ? `<button onclick="syncServerBalance()" class="px-4 py-2.5 rounded-xl bg-white text-indigo-700 font-extrabold text-xs hover:bg-indigo-50 flex items-center gap-1.5"><i data-lucide="refresh-cw" class="w-4 h-4"></i> Cek Saldo</button>` : ''}
                         ${liveUser.role === 'mitra' ? `<button onclick="openDepositModal()" class="px-4 py-2.5 rounded-xl bg-white text-indigo-700 font-extrabold text-xs hover:bg-indigo-50 flex items-center gap-1.5"><i data-lucide="plus-circle" class="w-4 h-4"></i> Deposit Saldo</button>` : ''}
                         <button onclick="goPage('digital')" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs flex items-center gap-1.5"><i data-lucide="zap" class="w-4 h-4"></i> Produk Digital</button>
                     </div>
@@ -1609,6 +1610,7 @@
                             <input id="apiMarkup" type="number" value="${c.globalMarkup}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
                         </div>
                         <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 text-white font-extrabold text-xs">Simpan Konfigurasi</button>
+                        <button type="button" onclick="syncServerBalance()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs">Cek & Sinkron Saldo Server Sekarang</button>
                     </form>
                 </div>
 
@@ -1650,45 +1652,38 @@
             showToast('URL sinkronisasi disimpan!', 'success');
         }
 
-        // ======================== 10. DEPOSIT KODE UNIK (BANK & E-WALLET) ========================
-        function openDepositModal() {
-            const myDeps = db.deposits.filter(d => d.userId === currentUser.id).slice(0, 5);
-            openModal('Deposit Saldo (Kode Unik)', `
-                <form onsubmit="createDepositTicket(event)" class="space-y-4">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-500 mb-1">Pilih Bank / E-Wallet Tujuan</label>
-                        <select id="depBankId" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold">
-                            ${db.banks.map(b => `<option value="${b.id}">${b.name} — ${b.number} (a.n. ${b.owner})</option>`).join('')}
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-500 mb-1">Nominal Deposit (Rp)</label>
-                        <input id="depAmount" type="number" min="10000" required value="50000" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold">
-                    </div>
-                    <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-extrabold text-xs">Buat Tiket Deposit</button>
-                </form>
-
-                <div class="bg-sky-50 border border-sky-200 text-sky-900 rounded-2xl p-3.5 text-[11px] space-y-1 mt-4">
-                    <div class="font-extrabold">• Deposit GRATIS tanpa biaya tambahan. Angka unik ikut masuk ke SALDO Anda.</div>
-                    <div>• Transfer sesuai nominal unik & rekening tujuan yang tertera.</div>
-                    <div>• Batas waktu transfer 12 jam dari pembuatan tiket.</div>
-                </div>
-
-                ${myDeps.length > 0 ? `
-                    <div class="mt-4 space-y-2">
-                        <div class="text-xs font-extrabold text-slate-700">Riwayat Deposit Terakhir</div>
-                        ${myDeps.map(d => `
-                            <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
-                                <div>
-                                    <div class="font-bold">${d.bankName} — ${rupiah(d.totalAmount)}</div>
-                                    <div class="text-[10px] text-slate-400">${d.date}</div>
-                                </div>
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${d.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : d.status === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}">${d.status.toUpperCase()}</span>
-                            </div>
-                        `).join('')}
-                    </div>
-                ` : ''}
-            `);
+        async function syncServerBalance() {
+            const cfg = db.apiConfig;
+            if (!cfg.proxyUrl) return showToast('Isi URL Proxy Hosting di menu Pengaturan API H2H terlebih dahulu!', 'error');
+            if (cfg.provider !== 'server_b' && (!cfg.userId || !cfg.key || !cfg.secret)) {
+                return showToast('Lengkapi User ID, API Key, dan API Secret terlebih dahulu!', 'error');
+            }
+            showToast('Mengecek saldo server...', 'info');
+            try {
+                const res = await fetch(cfg.proxyUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userId: cfg.userId,
+                        key: cfg.key,
+                        secret: cfg.secret,
+                        payload: { inquiry: 'S' }
+                    })
+                });
+                const data = await res.json();
+                if (data && data.result === 'success' && data.balance !== undefined) {
+                    const num = Number(String(data.balance).replace(/[^0-9]/g, ''));
+                    db.apiConfig.serverBalance = num;
+                    saveDB();
+                    renderPage();
+                    showToast(`Saldo server tersinkron: ${rupiah(num)}`, 'success');
+                } else {
+                    const msg = (data && data.message) ? String(data.message) : 'Respon server tidak sesuai.';
+                    showToast(msg, 'error');
+                }
+            } catch (e) {
+                showToast('Gagal menghubungi proxy API. Periksa URL Proxy & koneksi hosting.', 'error');
+            }
         }
 
         function createDepositTicket(e) {
