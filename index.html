@@ -27,7 +27,7 @@
                     <span>KasirPro Multi-Cabang</span>
                 </div>
                 <h1 class="text-2xl sm:text-3xl font-extrabold leading-tight">Kelola Kasir, Stok &amp; Produk Digital</h1>
-                <p class="text-indigo-100 text-sm mt-2">Platform POS modern 3 level akun (Super Admin, Admin Mitra &amp; Kasir) dengan sinkronisasi otomatis.</p>
+                <p class="text-indigo-100 text-sm mt-2">Platform POS modern untuk mengelola cabang, stok, kasir, dan produk digital dengan sinkronisasi otomatis.</p>
             </div>
 
             <!-- Form Login -->
@@ -56,7 +56,7 @@
                 </button>
                 <div class="text-center pt-2 border-t border-slate-100">
                     <p class="text-sm text-slate-500">Belum punya akun mitra?
-                        <button type="button" onclick="switchAuthMode('register')" class="font-bold text-indigo-600 hover:underline">Daftar Sebagai Admin Mitra</button>
+                        <button type="button" onclick="switchAuthMode('register')" class="font-bold text-indigo-600 hover:underline">Daftar Menjadi Mitra</button>
                     </p>
                 </div>
             </form>
@@ -1429,6 +1429,36 @@
         // ======================== 8. PENGATURAN API (SUPER ADMIN) ========================
         let manageDigCat = 'ALL';
         let manageDigSearch = '';
+        let manageDigSort = 'code_asc';
+
+        // Fungsi deteksi kategori otomatis berdasarkan kode & nama produk dari API
+        function detectDigitalCategory(code, name) {
+            const txt = `${code || ''} ${name || ''}`.toUpperCase();
+            if (/(DANA|DNA|OVO|GOPAY|GP\d|SHOPEE|SPY|LINKAJA|LINK|E-WALLET|EWALLET|SALDO|MAXIM|GRAB|GOJEK|ETOL|EMONEY|BRIZZI|FLAZZ|TAPCASH)/.test(txt)) return 'ewallet';
+            if (/(TOKEN|PLN\d|LISTRIK PRABAYAR)/.test(txt) && !/(TAGIHAN|PASCA|CEK)/.test(txt)) return 'pln';
+            if (/(TAGIHAN|PASCA|BPJS|PDAM|FINANCE|HALO|INDIHOME|TELKOM|PBB|SAMSAT|GAS|MULTIFINANCE|PPOB)/.test(txt)) return 'ppob';
+            if (/(WIFI|IDWIFI|WIFID)/.test(txt)) return 'wifi';
+            if (/(AKTIVASI|VOUCHER KOSONG|AVK|PERDANA)/.test(txt)) return 'aktivasi';
+            if (/(GAME|DIAMOND|ML\d|FF\d|PUBG|GENSHIN|VALORANT|STEAM|GARENA|ROBLOX|UC|HAGO|AOV|CODM|POINT BLANK)/.test(txt)) return 'game';
+            if (/(TRANSFER|TF\d|PULSA TF)/.test(txt)) return 'transfer';
+            if (/(SMS|NELPON|TELEPON|TLP|CALL|BICARA)/.test(txt)) return 'smstlp';
+            if (/(DATA|INTERNET|KUOTA|FREEDOM|COMBO|GB|MB|UNLIMITED|VOUCHER DATA)/.test(txt)) return 'data';
+            return 'pulsa';
+        }
+
+        function recategorizeAllDigital() {
+            let changed = 0;
+            db.digitalProducts.forEach(p => {
+                const newCat = detectDigitalCategory(p.code, p.name);
+                if (p.cat !== newCat) {
+                    p.cat = newCat;
+                    changed++;
+                }
+            });
+            saveDB();
+            renderPage();
+            showToast(`Selesai! ${changed} produk berhasil dipindahkan ke kategori yang sesuai.`);
+        }
 
         function renderManageDigital() {
             const q = manageDigSearch.toLowerCase();
@@ -1437,6 +1467,19 @@
                 const matchQ = !q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q);
                 return matchCat && matchQ;
             });
+
+            // Urutkan daftar produk sesuai pilihan Super Admin
+            list.sort((a, b) => {
+                if (manageDigSort === 'code_asc') return a.code.localeCompare(b.code);
+                if (manageDigSort === 'code_desc') return b.code.localeCompare(a.code);
+                if (manageDigSort === 'name_asc') return a.name.localeCompare(b.name);
+                if (manageDigSort === 'name_desc') return b.name.localeCompare(a.name);
+                if (manageDigSort === 'cat_asc') return (a.cat || '').localeCompare(b.cat || '') || a.name.localeCompare(b.name);
+                if (manageDigSort === 'price_asc') return getServerPrice(a.code) - getServerPrice(b.code);
+                if (manageDigSort === 'price_desc') return getServerPrice(b.code) - getServerPrice(a.code);
+                return 0;
+            });
+
             const activeCount = db.digitalProducts.filter(p => p.enabled !== false).length;
 
             return `
@@ -1447,6 +1490,9 @@
                             <p class="text-xs text-slate-500 mt-0.5">Total: <strong>${db.digitalProducts.length}</strong> produk • Aktif/Ditampilkan: <strong class="text-emerald-600">${activeCount}</strong> produk</p>
                         </div>
                         <div class="flex flex-wrap gap-2">
+                            <button onclick="recategorizeAllDigital()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center gap-1.5">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Rapikan Kategori
+                            </button>
                             <button onclick="syncDigitalFromServer()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5">
                                 <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Tarik Produk Server
                             </button>
@@ -1460,6 +1506,15 @@
                         <select onchange="manageDigCat=this.value; renderPage()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold">
                             <option value="ALL" ${manageDigCat === 'ALL' ? 'selected' : ''}>Semua Kategori</option>
                             ${DIGITAL_CATEGORIES.map(c => `<option value="${c.id}" ${manageDigCat === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}
+                        </select>
+                        <select onchange="manageDigSort=this.value; renderPage()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold">
+                            <option value="code_asc" ${manageDigSort === 'code_asc' ? 'selected' : ''}>Urut: Kode (A–Z)</option>
+                            <option value="code_desc" ${manageDigSort === 'code_desc' ? 'selected' : ''}>Urut: Kode (Z–A)</option>
+                            <option value="name_asc" ${manageDigSort === 'name_asc' ? 'selected' : ''}>Urut: Nama (A–Z)</option>
+                            <option value="name_desc" ${manageDigSort === 'name_desc' ? 'selected' : ''}>Urut: Nama (Z–A)</option>
+                            <option value="cat_asc" ${manageDigSort === 'cat_asc' ? 'selected' : ''}>Urut: Kategori</option>
+                            <option value="price_asc" ${manageDigSort === 'price_asc' ? 'selected' : ''}>Urut: Harga Termurah</option>
+                            <option value="price_desc" ${manageDigSort === 'price_desc' ? 'selected' : ''}>Urut: Harga Termahal</option>
                         </select>
                         <input type="text" value="${manageDigSearch}" oninput="manageDigSearch=this.value; renderPage()" placeholder="Cari kode atau nama produk..." class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs flex-1 min-w-[200px]">
                     </div>
@@ -1587,14 +1642,17 @@
                     data.message.forEach(item => {
                         const code = (item.code || '').toUpperCase();
                         if (!code) return;
+                        const desc = item.description || code;
+                        const detectedCat = detectDigitalCategory(code, desc);
                         const exist = db.digitalProducts.find(x => x.code === code);
                         if (exist) {
                             if (item.price) exist.basePrice = Number(item.price);
+                            exist.cat = detectedCat;
                         } else {
                             db.digitalProducts.push({
                                 code,
-                                cat: 'pulsa',
-                                name: item.description || code,
+                                cat: detectedCat,
+                                name: desc,
                                 basePrice: Number(item.price || 0),
                                 enabled: true
                             });
@@ -1603,9 +1661,7 @@
                     });
                     saveDB();
                     renderPage();
-                    showToast(`Sinkronisasi selesai! ${added} produk baru ditambahkan.`);
-                } else {
-                    showToast('Respon server diterima, silakan tambah/atur produk secara manual jika format berbeda.', 'info');
+                    showToast(`Sinkronisasi selesai! ${added} produk baru ditambahkan & kategori dirapikan.`);
                 }
             } catch (e) {
                 showToast('Gagal menghubungi proxy server. Periksa koneksi & konfigurasi API.', 'error');
