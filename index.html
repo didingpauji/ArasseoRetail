@@ -188,10 +188,10 @@
     <script>
         // ======================== KONSTANTA & KATEGORI ========================
         const STORAGE_KEY = 'kasirpro_db_v4';
-
-        const DIGITAL_CATEGORIES = [
-            { id: 'pulsa', name: 'Pulsa Reguler', icon: 'smartphone' },
-            { id: 'data', name: 'Paket Data Internet', icon: 'globe' },
+        const SYNC_URL_KEY = 'kasirpro_sync_url';
+        let syncUrl = localStorage.getItem(SYNC_URL_KEY) || '';
+        let _syncTimer = null;
+        let _isSyncing = false;
             { id: 'smstlp', name: 'Paket SMS & Telepon', icon: 'mail' },
             { id: 'transfer', name: 'Pulsa Transfer', icon: 'repeat' },
             { id: 'ewallet', name: 'E-Wallet (OVO, Gopay, dll)', icon: 'wallet' },
@@ -261,6 +261,17 @@
                     globalMarkup: 500,
                     liveBalance: 0
                 },
+                bankAccounts: [
+                    { id: 'bca', bank: 'BCA', number: '8110836911', holder: 'Diding Pauji' },
+                    { id: 'bri', bank: 'BRI', number: '015501083282507', holder: 'Diding Pauji' },
+                    { id: 'bni', bank: 'BNI', number: '1695004879', holder: 'Diding Pauji' },
+                    { id: 'lampung', bank: 'Bank Lampung', number: '382.03.07.12281.8', holder: 'Diding Pauji' },
+                    { id: 'dana', bank: 'DANA', number: '082269363656', holder: 'Diding Pauji' },
+                    { id: 'ovo', bank: 'OVO', number: '082269363656', holder: 'Diding Pauji' },
+                    { id: 'linkaja', bank: 'LinkAja', number: '082269363656', holder: 'Diding Pauji' },
+                    { id: 'gopay', bank: 'GoPay', number: '082269363656', holder: 'Diding Pauji' }
+                ],
+                depositTickets: [],
                 transactions: [],
                 notifications: []
             };
@@ -295,6 +306,17 @@
                 if (!parsed.digitalPriceOverrides) parsed.digitalPriceOverrides = {};
                 if (!parsed.mitraDigitalPrices) parsed.mitraDigitalPrices = {};
                 if (!parsed.apiConfig) parsed.apiConfig = defaultDB().apiConfig;
+                if (!parsed.bankAccounts || !parsed.bankAccounts.length) {
+                    parsed.bankAccounts = defaultDB().bankAccounts;
+                } else {
+                    // Pastikan e-wallet baru (DANA, OVO, LinkAja, GoPay) otomatis ditambahkan ke data lama
+                    defaultDB().bankAccounts.forEach(defAcc => {
+                        if (!parsed.bankAccounts.some(a => a.id === defAcc.id)) {
+                            parsed.bankAccounts.push(defAcc);
+                        }
+                    });
+                }
+                if (!parsed.depositTickets) parsed.depositTickets = [];
                 if (!parsed.notifications) parsed.notifications = [];
                 return parsed;
             } catch (e) {
@@ -304,6 +326,68 @@
 
         function saveDB() {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+            scheduleCloudPush();
+        }
+
+        function scheduleCloudPush() {
+            if (!syncUrl) return;
+            clearTimeout(_syncTimer);
+            _syncTimer = setTimeout(() => {
+                pushDBToCloud(true);
+            }, 600);
+        }
+
+        async function pullDBFromCloud(silent = false) {
+            if (!syncUrl || _isSyncing) return;
+            _isSyncing = true;
+            try {
+                const res = await fetch(syncUrl, { method: 'GET', cache: 'no-store' });
+                const json = await res.json();
+                if (json && json.status === 'ok' && json.data && Array.isArray(json.data.users)) {
+                    db = json.data;
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+                    if (currentUser) {
+                        const updatedUser = db.users.find(u => u.username === currentUser.username);
+                        if (updatedUser) currentUser = updatedUser;
+                        renderNotifications();
+                        renderPage();
+                    }
+                    if (!silent) showToast('Data terbaru berhasil ditarik dari server!');
+                } else if (!silent && json && json.status === 'empty') {
+                    showToast('Server masih kosong. Gunakan tombol Kirim ke Server untuk upload data awal.', 'info');
+                }
+            } catch (e) {
+                if (!silent) showToast('Gagal menarik data dari server sinkronisasi.', 'error');
+            } finally {
+                _isSyncing = false;
+            }
+        }
+
+        async function pushDBToCloud(silent = false) {
+            if (!syncUrl) return;
+            try {
+                const res = await fetch(syncUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ data: db })
+                });
+                const json = await res.json();
+                if (!silent) {
+                    if (json && json.status === 'ok') showToast('Seluruh data berhasil dikirim ke server!');
+                    else showToast((json && json.message) || 'Gagal mengirim data ke server.', 'error');
+                }
+            } catch (e) {
+                if (!silent) showToast('Gagal menghubungi server sinkronisasi.', 'error');
+            }
+        }
+
+        function saveSyncUrl() {
+            const el = document.getElementById('syncUrlInput');
+            if (!el) return;
+            syncUrl = el.value.trim();
+            localStorage.setItem(SYNC_URL_KEY, syncUrl);
+            showToast(syncUrl ? 'URL Sinkronisasi disimpan!' : 'Sinkronisasi dinonaktifkan.', 'info');
+            if (syncUrl) pullDBFromCloud(false);
         }
 
         function rupiah(n) {
@@ -356,12 +440,12 @@
 
         // ======================== AUTH ========================
         function switchAuthMode(mode) {
-            document.getElementById('loginForm').classList.toggle('hidden', mode !== 'login');
-            document.getElementById('registerForm').classList.toggle('hidden', mode !== 'register');
-        }
-
-        function handleLogin(e) {
+        async function handleLogin(e) {
             e.preventDefault();
+            // Tarik data user terbaru dari server sebelum cek login (jika syncUrl aktif)
+            if (syncUrl) {
+                await pullDBFromCloud(true);
+            }
             const u = document.getElementById('loginUsername').value.trim().toLowerCase();
             const p = document.getElementById('loginPassword').value;
             const found = db.users.find(x => x.username.toLowerCase() === u && x.password === p);
@@ -579,19 +663,172 @@
             const user = db.users.find(u => u.username === n.username);
             if (user) user.balance = Number(user.balance || 0) + Number(n.amount || 0);
             n.status = 'approved';
+            if (n.ticketId) {
+                const tk = db.depositTickets.find(t => t.id === n.ticketId);
+                if (tk) tk.status = 'approved';
+            }
             saveDB();
             renderNotifications();
             renderPage();
-            showToast(`Topup ${rupiah(n.amount)} untuk @${n.username} disetujui!`);
+            showToast(`Deposit ${rupiah(n.amount)} untuk @${n.username} disetujui!`);
         }
 
         function rejectTopup(notifId) {
             const n = db.notifications.find(x => x.id === notifId);
             if (!n) return;
             n.status = 'rejected';
+            if (n.ticketId) {
+                const tk = db.depositTickets.find(t => t.id === n.ticketId);
+                if (tk) tk.status = 'rejected';
+            }
             saveDB();
             renderNotifications();
-            showToast('Permintaan topup ditolak.', 'info');
+            showToast('Permintaan deposit ditolak.', 'info');
+        }
+        let selectedDepositBankId = 'bca';
+
+        function copyTextVal(txt, label = 'Teks') {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(txt).then(() => showToast(`${label} berhasil disalin!`));
+            } else {
+                showToast(`${label}: ${txt}`, 'info');
+            }
+        }
+
+        function generateUniqueCode(baseAmount) {
+            const pendingTotals = new Set(
+                db.depositTickets.filter(t => t.status === 'pending').map(t => Number(t.totalAmount))
+            );
+            for (let i = 0; i < 50; i++) {
+                const code = Math.floor(Math.random() * 899) + 100; // 100 - 998
+                if (!pendingTotals.has(baseAmount + code)) return code;
+            }
+            return Math.floor(Math.random() * 899) + 100;
+        }
+
+        function openTopupModal(bankId = null, activeTicketId = null) {
+            if (bankId) selectedDepositBankId = bankId;
+            const banks = db.bankAccounts || defaultDB().bankAccounts;
+            const selectedBank = banks.find(b => b.id === selectedDepositBankId) || banks[0];
+            const myTickets = db.depositTickets.filter(t => t.username === currentUser.username).slice(0, 5);
+            const activeTicket = activeTicketId
+                ? db.depositTickets.find(t => t.id === activeTicketId)
+                : myTickets.find(t => t.status === 'pending' && t.bankId === selectedBank.id);
+
+            openModal(`Deposit via ${selectedBank.bank}`, `
+                <div class="space-y-4">
+                    <!-- Tab Bank -->
+                    <div class="flex flex-wrap gap-1.5">
+                        ${banks.map(b => `
+                            <button type="button" onclick="openTopupModal('${b.id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${selectedBank.id === b.id ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-emerald-400'}">
+                                ${b.bank}
+                            </button>
+                        `).join('')}
+                    </div>
+
+                    ${activeTicket ? `
+                        <!-- Kotak Hijau Instruksi Transfer -->
+                        <div class="bg-emerald-600 text-white p-4 rounded-2xl space-y-1.5 text-xs shadow">
+                            <div class="font-extrabold text-sm flex items-center gap-1.5">
+                                <i data-lucide="check-circle" class="w-4 h-4"></i> Alert! Instruksi Transfer
+                            </div>
+                            <p>Silakan transfer sebesar <strong class="text-sm underline">${rupiah(activeTicket.totalAmount)}</strong> ke:</p>
+                            <div class="pt-1 space-y-0.5">
+                                <div>Bank: <strong>${activeTicket.bankName}</strong></div>
+                                <div class="flex items-center gap-2">
+                                    <span>Rek: <strong class="font-mono text-sm">${activeTicket.accountNumber}</strong></span>
+                                    <button type="button" onclick="copyTextVal('${activeTicket.accountNumber}', 'No. Rekening')" class="px-2 py-0.5 rounded bg-white/20 hover:bg-white/30 font-bold text-[10px]">Salin</button>
+                                </div>
+                                <div>Nama: <strong>${activeTicket.accountHolder}</strong></div>
+                            </div>
+                            <p class="pt-1 text-emerald-100 leading-relaxed">Batas waktu transfer 12 jam (${activeTicket.expiresAt}). Angka unik tambahan (<strong>+${activeTicket.uniqueCode}</strong>) juga akan masuk saldo.</p>
+                        </div>
+                    ` : ''}
+
+                    <!-- Form Nominal -->
+                    <div class="space-y-2.5">
+                        <div class="flex items-center border border-slate-300 rounded-xl overflow-hidden bg-white">
+                            <span class="px-3.5 py-2.5 bg-slate-100 text-slate-600 font-bold text-sm border-r border-slate-200">Rp</span>
+                            <input id="topupAmount" type="number" value="20000" min="10000" class="flex-1 px-3 py-2.5 text-sm font-bold focus:outline-none">
+                        </div>
+                        <button type="button" onclick="submitTopupRequest('${selectedBank.id}')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow">
+                            Submit Deposit via ${selectedBank.bank}
+                        </button>
+                    </div>
+
+                    <!-- Kotak Biru Syarat & Ketentuan -->
+                    <div class="bg-sky-500 text-white p-4 rounded-2xl text-[11px] leading-relaxed space-y-1">
+                        <ul class="list-disc pl-4 space-y-1">
+                            <li>Deposit ini <strong>GRATIS</strong>, tidak ada BIAYA tambahan! <strong>Angka unik</strong> tambahan juga akan masuk ke <strong>SALDO Anda</strong>;</li>
+                            <li>Transfer sesuai instruksi (perhatikan bank tujuan &amp; jumlah transfer);</li>
+                            <li>Hanya transfer dari rekening atas nama <strong>${currentUser.name}</strong> (kecuali setor tunai atau EDC diperbolehkan);</li>
+                            <li>Jika salah nominal transfer, segera konfirmasi ke Admin. Jangan transfer sebelum request deposit.</li>
+                        </ul>
+                    </div>
+
+                    <!-- Riwayat Deposit Bank -->
+                    <div class="border border-slate-200 rounded-2xl overflow-hidden">
+                        <div class="bg-slate-50 px-3.5 py-2 border-b border-slate-200 font-bold text-xs text-slate-700 flex items-center gap-1.5">
+                            <i data-lucide="history" class="w-3.5 h-3.5"></i> Riwayat Deposit BANK
+                        </div>
+                        <div class="divide-y divide-slate-100 max-h-40 overflow-y-auto">
+                            ${myTickets.length ? myTickets.map(t => `
+                                <div class="px-3.5 py-2.5 flex items-center justify-between text-xs">
+                                    <div>
+                                        <div class="font-bold text-slate-900">${rupiah(t.totalAmount)} <span class="text-slate-400 font-normal">• ${t.bankName}</span></div>
+                                        <div class="text-[10px] text-slate-400">${t.createdAt}</div>
+                                    </div>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${t.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : t.status === 'rejected' ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-700'}">
+                                        ${t.status === 'approved' ? 'Berhasil' : t.status === 'rejected' ? 'Ditolak' : 'Pending'}
+                                    </span>
+                                </div>
+                            `).join('') : `<div class="p-3 text-center text-xs text-slate-400">Belum ada riwayat deposit.</div>`}
+                        </div>
+                    </div>
+                </div>
+            `);
+        }
+
+        function submitTopupRequest(bankId) {
+            const amt = Number(document.getElementById('topupAmount').value || 0);
+            if (amt < 10000) return showToast('Minimal deposit Rp 10.000', 'error');
+            const banks = db.bankAccounts || defaultDB().bankAccounts;
+            const bank = banks.find(b => b.id === bankId) || banks[0];
+            const uniqueCode = generateUniqueCode(amt);
+            const totalAmount = amt + uniqueCode;
+            const now = new Date();
+            const exp = new Date(now.getTime() + 12 * 60 * 60 * 1000);
+            const ticketId = 'DEP' + Date.now();
+
+            db.depositTickets.unshift({
+                id: ticketId,
+                username: currentUser.username,
+                bankId: bank.id,
+                bankName: bank.bank,
+                accountNumber: bank.number,
+                accountHolder: bank.holder,
+                baseAmount: amt,
+                uniqueCode,
+                totalAmount,
+                status: 'pending',
+                createdAt: now.toLocaleString('id-ID'),
+                expiresAt: exp.toLocaleString('id-ID')
+            });
+
+            db.notifications.unshift({
+                id: 'n_' + Date.now(),
+                type: 'topup',
+                ticketId,
+                title: `Tiket Deposit ${bank.bank}`,
+                message: `${currentUser.name} (@${currentUser.username}) request deposit ${bank.bank} sebesar ${rupiah(totalAmount)} (unik +${uniqueCode}).`,
+                username: currentUser.username,
+                amount: totalAmount,
+                status: 'pending',
+                time: now.toLocaleString('id-ID')
+            });
+            saveDB();
+            showToast(`Tiket deposit ${rupiah(totalAmount)} dibuat! Silakan transfer sesuai instruksi.`);
+            openTopupModal(bank.id, ticketId);
         }
 
         function markNotifRead(notifId) {
@@ -1769,6 +2006,23 @@
                     </div>
                     <button onclick="saveAPIConfig()" class="w-full py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm">Simpan Konfigurasi</button>
                 </div>
+
+                <!-- Sinkronisasi Database Multi-Perangkat -->
+                <div class="max-w-xl bg-white p-6 rounded-3xl border border-slate-200 space-y-4 mt-5">
+                    <div>
+                        <h3 class="font-extrabold text-lg text-slate-900">Sinkronisasi Database Online (Multi-HP/Laptop)</h3>
+                        <p class="text-xs text-slate-500 mt-1">Agar akun mitra, kasir, stok, dan transaksi sama di semua perangkat, masukkan URL file <code>kasirpro-sync.php</code> di hosting Anda.</p>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">URL Sinkronisasi (kasirpro-sync.php)</label>
+                        <input id="syncUrlInput" type="text" value="${syncUrl || ''}" placeholder="https://domainanda.com/kasirpro-sync.php" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="saveSyncUrl()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs">Simpan URL</button>
+                        <button onclick="pushDBToCloud(false)" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs">Kirim Data ke Server</button>
+                        <button onclick="pullDBFromCloud(false)" class="flex-1 py-2.5 rounded-xl bg-amber-500 text-white font-bold text-xs">Tarik dari Server</button>
+                    </div>
+                </div>
             `;
         }
 
@@ -1789,6 +2043,7 @@
         }
 
         lucide.createIcons();
+        if (syncUrl) { pullDBFromCloud(true); }
     </script>
 </body>
 </html>
