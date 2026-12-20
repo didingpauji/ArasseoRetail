@@ -375,69 +375,45 @@
 
             try {
                 const dp = db.digitalProducts.find(p => p.code === code);
-                const label = ((dp ? dp.name : '') + ' ' + code).toLowerCase();
                 const isPLN = dp && dp.cat === 'pln';
+                const payload = isPLN
+                    ? { inquiry: 'PLN', code: code, idcust: target }
+                    : { inquiry: 'C', code: code, phone: target, idcust: target };
 
-                // Siapkan daftar kode percobaan untuk PLN & E-Wallet
-                let payloads = [];
-                if (isPLN) {
-                    payloads.push({ inquiry: 'PLN', code: code, idcust: target });
-                } else {
-                    payloads.push({ inquiry: 'C', code: code, phone: target, idcust: target });
-                    if (/dana/.test(label)) {
-                        payloads.push({ inquiry: 'C', code: 'CEKDANA', phone: target, idcust: target });
-                        payloads.push({ inquiry: 'C', code: 'DN', phone: target, idcust: target });
-                    } else if (/ovo/.test(label)) {
-                        payloads.push({ inquiry: 'C', code: 'CEKOVO', phone: target, idcust: target });
-                        payloads.push({ inquiry: 'C', code: 'OVO', phone: target, idcust: target });
-                    } else if (/gopay|go-pay/.test(label)) {
-                        payloads.push({ inquiry: 'C', code: 'CEKGOPAY', phone: target, idcust: target });
-                        payloads.push({ inquiry: 'C', code: 'GP', phone: target, idcust: target });
-                    } else if (/shopee|spay/.test(label)) {
-                        payloads.push({ inquiry: 'C', code: 'CEKSHOPEE', phone: target, idcust: target });
-                        payloads.push({ inquiry: 'C', code: 'SHP', phone: target, idcust: target });
-                    } else if (/linkaja/.test(label)) {
-                        payloads.push({ inquiry: 'C', code: 'CEKLINKAJA', phone: target, idcust: target });
-                        payloads.push({ inquiry: 'C', code: 'LA', phone: target, idcust: target });
-                    }
+                const res = await fetch(cfg.proxyUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userId: cfg.userId,
+                        key: cfg.key,
+                        secret: cfg.secret,
+                        payload
+                    })
+                });
+                const rawText = await res.text();
+                let data = null;
+                try {
+                    data = JSON.parse(rawText);
+                } catch (parseErr) {
+                    resText.className = 'text-amber-600 text-right font-bold';
+                    resText.textContent = `Cek nama belum didukung untuk kode ${code} di server (HTTP ${res.status}).`;
+                    return;
                 }
 
-                let foundName = null;
-                let lastMessage = '';
-
-                for (const payload of payloads) {
-                    const res = await fetch(cfg.proxyUrl, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            userId: cfg.userId,
-                            key: cfg.key,
-                            secret: cfg.secret,
-                            payload
-                        })
-                    });
-                    const data = await res.json();
-                    const candidate = data && (data.nama || data.name || data.customer_name);
-                    if (data && data.result === 'success' && (candidate || data.message)) {
-                        foundName = String(candidate || data.message);
-                        break;
-                    }
-                    if (data && data.message) {
-                        lastMessage = String(data.message);
-                    }
-                }
-
-                if (foundName) {
+                const candidate = data && (data.nama || data.name || data.customer_name);
+                if (data && data.result === 'success' && (candidate || data.message)) {
                     resText.className = 'text-emerald-700 text-right font-extrabold';
-                    resText.textContent = foundName;
+                    resText.textContent = String(candidate || data.message);
                 } else {
                     resText.className = 'text-rose-600 text-right font-bold';
-                    resText.textContent = lastMessage || 'Produk ini belum mendukung cek nama dari server PortalPulsa.';
+                    resText.textContent = (data && data.message)
+                        ? String(data.message)
+                        : 'Produk ini belum mendukung cek nama dari server PortalPulsa.';
                 }
             } catch (err) {
                 if (resText) {
                     resText.className = 'text-rose-600 text-right font-bold';
-                    resText.textContent = 'Gagal menghubungi server proxy.';
+                    resText.textContent = 'Gagal menghubungi server proxy: ' + (err && err.message ? err.message : 'Cek koneksi/URL proxy.');
                 }
             } finally {
                 if (btn) {
