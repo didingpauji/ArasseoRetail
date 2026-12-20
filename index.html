@@ -180,6 +180,8 @@
         // ======================== KONSTANTA & KATEGORI ========================
         const DB_KEY = 'kasirpro_v3_db';
         const SESSION_KEY = 'kasirpro_v3_session';
+        // GANTI URL DI BAWAH INI dengan lokasi file kasirpro-sync.php di hosting Anda
+        const DEFAULT_SYNC_URL = 'https://arasseo.my.id/kasirpro-sync.php';
 
         const DIGITAL_CATEGORIES = [
             { id: 'pulsa', name: 'Pulsa Reguler', icon: 'smartphone' },
@@ -258,7 +260,7 @@
                     pin: '',
                     password: '',
                     proxyUrl: '',
-                    syncUrl: '',
+                    syncUrl: DEFAULT_SYNC_URL,
                     globalMarkup: 500,
                     serverBalance: 0
                 }
@@ -290,6 +292,9 @@
                 const parsed = JSON.parse(raw);
                 const def = defaultDB();
                 const merged = { ...def, ...parsed, apiConfig: { ...def.apiConfig, ...(parsed.apiConfig || {}) } };
+                if (!merged.apiConfig.syncUrl && DEFAULT_SYNC_URL) {
+                    merged.apiConfig.syncUrl = DEFAULT_SYNC_URL;
+                }
                 if (!Array.isArray(merged.banks) || merged.banks.length === 0) {
                     merged.banks = def.banks;
                 } else {
@@ -324,7 +329,7 @@
         }
 
         async function pullFromCloud(silent = true) {
-            const url = (db.apiConfig.syncUrl || '').trim();
+            const url = (db.apiConfig.syncUrl || DEFAULT_SYNC_URL || '').trim();
             if (!url) return false;
             try {
                 const res = await fetch(url, { method: 'GET' });
@@ -341,193 +346,8 @@
             return false;
         }
 
-        async function pushToCloudSilent() {
-            const url = (db.apiConfig.syncUrl || '').trim();
-            if (!url) return;
-            try {
-                await fetch(url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ data: db })
-                });
-            } catch (e) {}
-        }
-
-        async function pushToCloudManual() {
-            const url = (db.apiConfig.syncUrl || '').trim();
-            if (!url) return showToast('Isi URL kasirpro-sync.php terlebih dahulu!', 'error');
-            try {
-                const res = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ data: db })
-                });
-                const json = await res.json();
-                if (json.status === 'ok') showToast('Database berhasil dikirim ke server!', 'success');
-                else showToast(json.message || 'Gagal mengirim data.', 'error');
-            } catch (e) {
-                showToast('Gagal terhubung ke URL sinkronisasi.', 'error');
-            }
-        }
-
-        // ======================== HELPERS ========================
-        function rupiah(n) {
-            return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
-        }
-
-        function showToast(msg, type = 'info') {
-            const box = document.getElementById('toastBox');
-            const colors = {
-                success: 'bg-emerald-600 text-white',
-                error: 'bg-rose-600 text-white',
-                info: 'bg-slate-800 text-white'
-            };
-            const el = document.createElement('div');
-            el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg text-xs font-bold ${colors[type] || colors.info} transition-all`;
-            el.textContent = msg;
-            box.appendChild(el);
-            setTimeout(() => el.remove(), 3200);
-        }
-
-        function openModal(title, html) {
-            document.getElementById('modalTitle').textContent = title;
-            document.getElementById('modalBody').innerHTML = html;
-            const ov = document.getElementById('modalOverlay');
-            ov.classList.remove('hidden');
-            ov.classList.add('flex');
-            lucide.createIcons();
-        }
-
-        function closeModal() {
-            const ov = document.getElementById('modalOverlay');
-            ov.classList.add('hidden');
-            ov.classList.remove('flex');
-        }
-
-        function toggleSidebar(open) {
-            const sb = document.getElementById('sidebar');
-            const ov = document.getElementById('sidebarOverlay');
-            if (open) {
-                sb.classList.remove('-translate-x-full');
-                ov.classList.remove('hidden');
-            } else {
-                sb.classList.add('-translate-x-full');
-                ov.classList.add('hidden');
-            }
-        }
-
-        function detectDigitalCategory(name, code) {
-            const t = ((name || '') + ' ' + (code || '')).toUpperCase();
-            if (/(DANA|DNA|OVO|GOPAY|GOJEK|SHOPEE|SHP|LINKAJA|MAXIM|GRAB|E-WALLET|EWALLET|ISAKU)/.test(t)) return 'ewallet';
-            if (/(PLN|TOKEN|LISTRIK)/.test(t)) return 'pln';
-            if (/(GAME|DIAMOND|ML|MOBILE LEGEND|FF|FREE FIRE|PUBG|GENSHIN|ROBLOX|VALORANT|STEAM|Garena|HIGGS)/i.test(t)) return 'game';
-            if (/(WIFI|INDIHOME|BIZNET|FIRST MEDIA)/.test(t)) return 'wifi';
-            if (/(BPJS|PDAM|TAGIHAN|PASCA|POSTPAID|TELKOM|HALO|FINANCE|MULTIFINANCE|PPOB)/.test(t)) return 'ppob';
-            if (/(AKTIVASI|VOUCHER KOSONG|ZERO)/.test(t)) return 'aktivasi';
-            if (/(TRANSFER|TRF|TP)/.test(t)) return 'transfer';
-            if (/(SMS|NELPON|TELEPON|TELP|TALK)/.test(t)) return 'sms';
-            if (/(DATA|INTERNET|KUOTA|GB|MB|FREEDOM|HOTROD|UNLIMITED|COMBO)/.test(t)) return 'data';
-            return 'pulsa';
-        }
-
-        // ======================== AUTH ========================
-        function switchAuthMode(mode) {
-            document.getElementById('loginForm').classList.toggle('hidden', mode !== 'login');
-            document.getElementById('registerForm').classList.toggle('hidden', mode !== 'register');
-        }
-
-        function toggleLoginOpeningCash() {
-            const uname = (document.getElementById('loginUsername').value || '').trim().toLowerCase();
-            const found = db.users.find(u => u.username.toLowerCase() === uname);
-            document.getElementById('openingCashWrap').classList.toggle('hidden', !(found && found.role === 'kasir'));
-        }
-
-        async function handleLogin(e) {
-            e.preventDefault();
-            const uname = (document.getElementById('loginUsername').value || '').trim().toLowerCase();
-            const pass = document.getElementById('loginPassword').value || '';
-
-            if (db.apiConfig.syncUrl) {
-                await pullFromCloud(true);
-            }
-
-            const user = db.users.find(u => u.username.toLowerCase() === uname && u.password === pass);
-            if (!user) {
-                showToast('Username atau password salah!', 'error');
-                return;
-            }
-            currentUser = user;
-            localStorage.setItem(SESSION_KEY, JSON.stringify({ id: user.id }));
-            activeBranch = user.role === 'kasir' ? user.branchId : 'all';
-            activePage = 'pos';
-            initAppShell();
-            showToast(`Selamat datang, ${user.name}!`, 'success');
-        }
-
-        function handleRegister(e) {
-            e.preventDefault();
-            const name = document.getElementById('regName').value.trim();
-            const username = document.getElementById('regUsername').value.trim().toLowerCase().replace(/\s+/g, '');
-            const phone = document.getElementById('regPhone').value.trim();
-            const password = document.getElementById('regPassword').value;
-
-            if (db.users.some(u => u.username.toLowerCase() === username)) {
-                return showToast('Username sudah dipakai, pilih yang lain!', 'error');
-            }
-            const id = 'u_' + Date.now();
-            const newUser = { id, name, username, password, role: 'mitra', branchId: 'all', balance: 0, phone, ownerId: id };
-            db.users.push(newUser);
-            db.notifications.unshift({
-                id: 'n_' + Date.now(),
-                type: 'register',
-                title: `Pendaftaran Mitra Baru: ${name}`,
-                message: `Username @${username} • WA: ${phone}`,
-                time: new Date().toLocaleString('id-ID'),
-                read: false,
-                status: 'info'
-            });
-            saveDB();
-
-            currentUser = newUser;
-            localStorage.setItem(SESSION_KEY, JSON.stringify({ id: newUser.id }));
-            activeBranch = 'all';
-            activePage = 'pos';
-            initAppShell();
-            showToast('Pendaftaran berhasil! Selamat datang.', 'success');
-        }
-
-        function handleLogout() {
-            currentUser = null;
-            localStorage.removeItem(SESSION_KEY);
-            document.getElementById('appShell').classList.add('hidden');
-            document.getElementById('authScreen').classList.remove('hidden');
-        }
-
-        // ======================== SHELL & NAV ========================
-        function initAppShell() {
-            if (!currentUser) {
-                document.getElementById('authScreen').classList.remove('hidden');
-                document.getElementById('appShell').classList.add('hidden');
-                lucide.createIcons();
-                return;
-            }
-            document.getElementById('authScreen').classList.add('hidden');
-            document.getElementById('appShell').classList.remove('hidden');
-
-            document.getElementById('userAvatar').textContent = (currentUser.name || 'U')[0].toUpperCase();
-            document.getElementById('userDisplayName').textContent = currentUser.name;
-            const unameEl = document.getElementById('userUsernameTop');
-            if (unameEl) unameEl.textContent = '@' + (currentUser.username || '');
-            const roleLabel = currentUser.role === 'admin' ? 'SUPER ADMIN' : currentUser.role === 'mitra' ? 'ADMIN MITRA' : 'KASIR';
-            document.getElementById('userRoleBadge').textContent = roleLabel;
-
-            renderBranchSelector();
-            renderSidebar();
-            updateNotifBadge();
-            renderPage();
-        }
-
         function getAccessibleBranches() {
+            if (!currentUser) return [];
             if (currentUser.role === 'admin') return db.branches;
             if (currentUser.role === 'mitra') return db.branches.filter(b => b.ownerId === currentUser.id);
             return db.branches.filter(b => b.id === currentUser.branchId);
@@ -535,18 +355,199 @@
 
         function renderBranchSelector() {
             const sel = document.getElementById('branchSelect');
+            if (!sel || !currentUser) return;
             const branches = getAccessibleBranches();
             if (currentUser.role === 'kasir') {
-                const b = branches[0] || { id: '', name: 'Belum Ditempatkan' };
-                sel.innerHTML = `<option value="${b.id}">${b.name}</option>`;
-                sel.value = b.id;
+                const b = branches[0] || db.branches.find(x => x.id === currentUser.branchId);
+                sel.innerHTML = `<option value="${b ? b.id : ''}">${b ? b.name : 'Cabang Tidak Ada'}</option>`;
                 sel.disabled = true;
-                activeBranch = b.id;
+                activeBranch = b ? b.id : '';
             } else {
                 sel.disabled = false;
-                sel.innerHTML = `<option value="all">Semua Cabang</option>` + branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
-                sel.value = activeBranch;
+                sel.innerHTML = `<option value="all" ${activeBranch === 'all' ? 'selected' : ''}>Semua Cabang</option>` +
+                    branches.map(b => `<option value="${b.id}" ${activeBranch === b.id ? 'selected' : ''}>${b.name}</option>`).join('');
             }
+        }
+
+        function updateNotifBadge() {
+            const btn = document.getElementById('notifBellBtn');
+            const badge = document.getElementById('notifBadge');
+            if (!btn || !badge || !currentUser) return;
+            if (currentUser.role === 'admin') {
+                btn.classList.remove('hidden');
+                const unread = (db.notifications || []).filter(n => !n.read || n.status === 'pending').length;
+                badge.textContent = unread;
+                badge.classList.toggle('hidden', unread === 0);
+            } else {
+                btn.classList.add('hidden');
+            }
+        }
+
+        function renderPage() {
+            const main = document.getElementById('mainContent');
+            const title = document.getElementById('pageTitle');
+            if (!main || !title) return;
+            const titles = {
+                pos: 'Kasir (POS)',
+                digital: 'Produk Digital (PPOB)',
+                catalog: 'Katalog Harga',
+                products: 'Produk & Stok',
+                branches: 'Kelola Cabang',
+                users: currentUser.role === 'admin' ? 'Mitra & Kasir' : 'Akun Kasir',
+                manageDigital: 'Kelola Produk Digital',
+                reports: 'Laporan Penjualan',
+                api: 'Pengaturan API H2H'
+            };
+            title.textContent = titles[activePage] || 'KasirPro';
+
+            if (activePage === 'pos') main.innerHTML = renderPOS();
+            else if (activePage === 'digital') main.innerHTML = renderDigital();
+            else if (activePage === 'catalog') main.innerHTML = renderCatalog();
+            else if (activePage === 'products') main.innerHTML = renderProducts();
+            else if (activePage === 'branches') main.innerHTML = renderBranches();
+            else if (activePage === 'users') main.innerHTML = renderUsers();
+            else if (activePage === 'manageDigital') main.innerHTML = renderManageDigital();
+            else if (activePage === 'reports') main.innerHTML = renderReports();
+            else if (activePage === 'api') main.innerHTML = renderAPISettings();
+
+            lucide.createIcons();
+        }
+
+        function onDigitalSearch(val) {
+            digitalSearch = val;
+            renderPage();
+            const el = document.getElementById('digitalSearchInput');
+            if (el) {
+                el.focus();
+                el.setSelectionRange(el.value.length, el.value.length);
+            }
+        }
+
+        function renderPOS() {
+            const liveUser = db.users.find(u => u.id === currentUser.id) || currentUser;
+            const fisikList = db.products.filter(p => currentUser.role === 'admin' || p.ownerId === currentUser.ownerId || p.ownerId === currentUser.id);
+            const digitalList = db.digitalProducts.filter(p => p.visible !== false);
+            const total = cart.reduce((s, item) => s + (item.price * item.qty), 0);
+
+            const balanceCard = currentUser.role === 'admin' ? `
+                <div class="bg-gradient-to-r from-indigo-600 to-violet-600 rounded-3xl p-5 text-white flex flex-wrap items-center justify-between gap-4 shadow-lg shadow-indigo-200">
+                    <div>
+                        <div class="text-xs text-indigo-100 font-semibold">Saldo Server Utama</div>
+                        <div class="text-3xl font-extrabold mt-0.5">${rupiah(db.apiConfig.serverBalance)}</div>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="syncServerBalance()" class="px-4 py-2.5 rounded-xl bg-white text-indigo-700 font-extrabold text-xs hover:bg-indigo-50 flex items-center gap-1.5"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Cek Saldo</button>
+                        <button onclick="openAdminDepositModal()" class="px-4 py-2.5 rounded-xl bg-emerald-500 text-white font-extrabold text-xs hover:bg-emerald-600 flex items-center gap-1.5"><i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Deposit Server</button>
+                        <button onclick="goPage('digital')" class="px-4 py-2.5 rounded-xl bg-white/20 text-white font-extrabold text-xs hover:bg-white/30 flex items-center gap-1.5"><i data-lucide="zap" class="w-3.5 h-3.5"></i> Produk Digital</button>
+                    </div>
+                </div>
+            ` : currentUser.role === 'mitra' ? `
+                <div class="bg-gradient-to-r from-indigo-600 to-violet-600 rounded-3xl p-5 text-white flex flex-wrap items-center justify-between gap-4 shadow-lg shadow-indigo-200">
+                    <div>
+                        <div class="text-xs text-indigo-100 font-semibold">Saldo Mitra Anda</div>
+                        <div class="text-3xl font-extrabold mt-0.5">${rupiah(liveUser.balance)}</div>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="openDepositModal()" class="px-4 py-2.5 rounded-xl bg-white text-indigo-700 font-extrabold text-xs hover:bg-indigo-50 flex items-center gap-1.5"><i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Deposit Saldo</button>
+                        <button onclick="goPage('digital')" class="px-4 py-2.5 rounded-xl bg-white/20 text-white font-extrabold text-xs hover:bg-white/30 flex items-center gap-1.5"><i data-lucide="zap" class="w-3.5 h-3.5"></i> Produk Digital</button>
+                    </div>
+                </div>
+            ` : '';
+
+            return `
+                ${balanceCard}
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                    <div class="lg:col-span-2 space-y-4">
+                        <div class="inline-flex bg-white p-1.5 rounded-2xl border border-slate-200">
+                            <button onclick="posTab='fisik'; renderPage()" class="px-4 py-2 rounded-xl text-xs font-bold ${posTab === 'fisik' ? 'bg-indigo-600 text-white' : 'text-slate-600'}">Produk Toko (${fisikList.length})</button>
+                            <button onclick="posTab='digital'; renderPage()" class="px-4 py-2 rounded-xl text-xs font-bold ${posTab === 'digital' ? 'bg-indigo-600 text-white' : 'text-slate-600'}">Produk Digital (${digitalList.length})</button>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                            ${posTab === 'fisik' ? fisikList.map(p => {
+                                const stok = activeBranch === 'all'
+                                    ? Object.values(p.stocks || {}).reduce((a, b) => a + Number(b || 0), 0)
+                                    : Number((p.stocks || {})[activeBranch] || 0);
+                                return `<button onclick="addToCart('${p.id}')" class="bg-white p-4 rounded-2xl border border-slate-200 hover:border-indigo-400 text-left transition">
+                                    <div class="text-[10px] font-bold text-slate-400">${p.category} • Stok: ${stok}</div>
+                                    <div class="font-bold text-sm text-slate-800 mt-1">${p.name}</div>
+                                    <div class="font-extrabold text-indigo-600 text-sm mt-2">${rupiah(p.price)}</div>
+                                </button>`;
+                            }).join('') : digitalList.slice(0, 12).map(p => `
+                                <button onclick="selectedDigitalCode='${p.code}'; selectedDigitalCat='${p.cat}'; goPage('digital')" class="bg-white p-4 rounded-2xl border border-slate-200 hover:border-indigo-400 text-left transition">
+                                    <div class="text-[10px] font-extrabold text-indigo-600">${p.code}</div>
+                                    <div class="font-bold text-xs text-slate-800 mt-1">${p.name}</div>
+                                    <div class="font-extrabold text-slate-700 text-sm mt-2">${rupiah(p.sellPrice)}</div>
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-3xl border border-slate-200 h-fit space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-extrabold text-sm text-slate-800">Keranjang Belanja</h3>
+                            <button onclick="cart=[]; renderPage()" class="text-xs font-bold text-rose-500 hover:underline">Kosongkan</button>
+                        </div>
+                        <div class="space-y-2 max-h-60 overflow-y-auto">
+                            ${cart.length === 0 ? `<div class="text-center py-8 text-xs text-slate-400">Keranjang masih kosong.</div>` : cart.map((item, idx) => `
+                                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 text-xs">
+                                    <div class="min-w-0">
+                                        <div class="font-bold text-slate-800 truncate">${item.name}</div>
+                                        <div class="text-slate-500">${rupiah(item.price)} x ${item.qty}</div>
+                                    </div>
+                                    <button onclick="cart.splice(${idx},1); renderPage()" class="text-rose-500 font-bold">Hapus</button>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="pt-3 border-t border-slate-100 space-y-3">
+                            <div class="flex items-center justify-between text-sm font-extrabold">
+                                <span>Total Bayar</span>
+                                <span class="text-indigo-600">${rupiah(total)}</span>
+                            </div>
+                            <select id="payMethod" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-bold">
+                                <option value="Tunai">Tunai</option>
+                                <option value="QRIS">QRIS</option>
+                                <option value="Transfer">Transfer</option>
+                            </select>
+                            <button onclick="checkoutPOS()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs">Selesaikan Transaksi</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function addToCart(id) {
+            const p = db.products.find(x => x.id === id);
+            if (!p) return;
+            const ex = cart.find(c => c.id === id);
+            if (ex) ex.qty++;
+            else cart.push({ id: p.id, name: p.name, price: p.price, qty: 1 });
+            renderPage();
+        }
+
+        function checkoutPOS() {
+            if (cart.length === 0) return showToast('Keranjang masih kosong!', 'error');
+            const total = cart.reduce((s, item) => s + (item.price * item.qty), 0);
+            const method = document.getElementById('payMethod').value;
+            const bId = activeBranch === 'all' ? (getAccessibleBranches()[0]?.id || 'b1') : activeBranch;
+            cart.forEach(item => {
+                const p = db.products.find(x => x.id === item.id);
+                if (p && p.stocks && p.stocks[bId] !== undefined) {
+                    p.stocks[bId] = Math.max(0, Number(p.stocks[bId]) - item.qty);
+                }
+            });
+            db.sales.unshift({
+                id: 'TRX-' + Date.now().toString().slice(-6),
+                date: new Date().toLocaleString('id-ID'),
+                branchId: bId,
+                userId: currentUser.id,
+                userName: currentUser.name,
+                method,
+                total,
+                items: JSON.parse(JSON.stringify(cart))
+            });
+            cart = [];
+            saveDB();
+            renderPage();
+            showToast('Transaksi berhasil disimpan!', 'success');
         }
 
         function changeActiveBranch(val) {
@@ -582,205 +583,13 @@
             toggleSidebar(false);
             renderSidebar();
             renderPage();
-        }
-
-        function updateNotifBadge() {
-            const btn = document.getElementById('notifBellBtn');
-            const badge = document.getElementById('notifBadge');
-            if (currentUser.role !== 'admin') {
-                btn.classList.add('hidden');
-                return;
-            }
-            btn.classList.remove('hidden');
-            const pending = db.notifications.filter(n => !n.read || n.status === 'pending').length;
-            badge.textContent = pending;
-            badge.classList.toggle('hidden', pending === 0);
-        }
-
-        function renderPage() {
-            const titles = {
-                pos: 'Kasir (POS)',
-                digital: 'Produk Digital (PPOB)',
-                catalog: 'Katalog Harga',
-                products: 'Produk & Manajemen Stok',
-                branches: 'Kelola Cabang',
-                users: currentUser.role === 'admin' ? 'Manajemen Mitra & Kasir' : 'Manajemen Akun Kasir',
-                manageDigital: 'Kelola Produk Digital',
-                reports: 'Laporan Penjualan',
-                api: 'Pengaturan API H2H'
-            };
-            document.getElementById('pageTitle').textContent = titles[activePage] || 'KasirPro';
-            const main = document.getElementById('mainContent');
-
-            if (activePage === 'pos') main.innerHTML = renderPOS();
-            else if (activePage === 'digital') main.innerHTML = renderDigital();
-            else if (activePage === 'catalog') main.innerHTML = renderCatalog();
-            else if (activePage === 'products') main.innerHTML = renderProducts();
-            else if (activePage === 'branches') main.innerHTML = renderBranches();
-            else if (activePage === 'users') main.innerHTML = renderUsers();
-            else if (activePage === 'manageDigital') main.innerHTML = renderManageDigital();
-            else if (activePage === 'reports') main.innerHTML = renderReports();
-            else if (activePage === 'api') main.innerHTML = renderAPISettings();
-
-            lucide.createIcons();
-        }
-
-        // ======================== 1. KASIR (POS) ========================
-        function renderPOS() {
-            const liveUser = db.users.find(u => u.id === currentUser.id) || currentUser;
-            const bal = liveUser.role === 'admin' ? db.apiConfig.serverBalance : (liveUser.balance || 0);
-            const balLabel = liveUser.role === 'admin' ? 'Saldo Server Utama' : 'Saldo Mitra Anda';
-
-            const products = db.products.filter(p => currentUser.role === 'admin' || p.ownerId === currentUser.ownerId || p.ownerId === currentUser.id);
-            const visDig = db.digitalProducts.filter(p => p.visible !== false);
-
-            const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
-
-            return `
-                <div class="bg-gradient-to-r from-indigo-600 to-violet-600 rounded-3xl p-5 text-white flex flex-wrap items-center justify-between gap-4 shadow-lg">
-                    <div>
-                        <div class="text-xs text-indigo-100 font-semibold">${balLabel}</div>
-                        <div class="text-2xl font-extrabold mt-0.5">${rupiah(bal)}</div>
-                    </div>
-                    <div class="flex gap-2">
-                        ${liveUser.role === 'admin' ? `<button onclick="syncServerBalance()" class="px-4 py-2.5 rounded-xl bg-white text-indigo-700 font-extrabold text-xs hover:bg-indigo-50 flex items-center gap-1.5"><i data-lucide="refresh-cw" class="w-4 h-4"></i> Cek Saldo</button>` : ''}
-                        ${liveUser.role === 'admin' ? `<button onclick="openAdminDepositModal()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs flex items-center gap-1.5"><i data-lucide="plus-circle" class="w-4 h-4"></i> Deposit Server</button>` : ''}
-                        ${liveUser.role === 'mitra' ? `<button onclick="openDepositModal()" class="px-4 py-2.5 rounded-xl bg-white text-indigo-700 font-extrabold text-xs hover:bg-indigo-50 flex items-center gap-1.5"><i data-lucide="plus-circle" class="w-4 h-4"></i> Deposit Saldo</button>` : ''}
-                        <button onclick="goPage('digital')" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs flex items-center gap-1.5"><i data-lucide="zap" class="w-4 h-4"></i> Produk Digital</button>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                    <div class="lg:col-span-2 space-y-4">
-                        <div class="flex gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 w-fit">
-                            <button onclick="posTab='fisik'; renderPage()" class="px-4 py-2 rounded-xl text-xs font-bold ${posTab === 'fisik' ? 'bg-indigo-600 text-white' : 'text-slate-600'}">Produk Toko (${products.length})</button>
-                            <button onclick="posTab='digital'; renderPage()" class="px-4 py-2 rounded-xl text-xs font-bold ${posTab === 'digital' ? 'bg-indigo-600 text-white' : 'text-slate-600'}">Produk Digital (${visDig.length})</button>
-                        </div>
-
-                        ${posTab === 'fisik' ? `
-                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                                ${products.map(p => {
-                                    const stok = activeBranch === 'all'
-                                        ? Object.values(p.stocks || {}).reduce((a, b) => a + Number(b || 0), 0)
-                                        : Number((p.stocks || {})[activeBranch] || 0);
-                                    return `
-                                    <button onclick="addToCart('${p.id}')" class="bg-white p-4 rounded-2xl border border-slate-200 hover:border-indigo-500 text-left transition shadow-sm">
-                                        <div class="text-[10px] font-bold text-slate-400">${p.category} • Stok: ${stok}</div>
-                                        <div class="font-bold text-sm text-slate-800 mt-1">${p.name}</div>
-                                        <div class="font-extrabold text-indigo-600 text-sm mt-2">${rupiah(p.price)}</div>
-                                    </button>`;
-                                }).join('')}
-                            </div>
-                        ` : `
-                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                                ${visDig.slice(0, 12).map(d => `
-                                    <button onclick="quickDigitalOrder('${d.code}')" class="bg-white p-4 rounded-2xl border border-slate-200 hover:border-indigo-500 text-left transition shadow-sm">
-                                        <div class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-slate-100 text-slate-600 w-fit">${d.code}</div>
-                                        <div class="font-bold text-xs text-slate-800 mt-1.5">${d.name}</div>
-                                        <div class="font-extrabold text-indigo-600 text-sm mt-1">${rupiah(d.sellPrice)}</div>
-                                    </button>
-                                `).join('')}
-                            </div>
-                        `}
-                    </div>
-
-                    <div class="bg-white rounded-3xl border border-slate-200 p-5 h-fit space-y-4">
-                        <div class="flex items-center justify-between">
-                            <h3 class="font-extrabold text-sm text-slate-800">Keranjang Belanja</h3>
-                            <button onclick="cart=[]; renderPage()" class="text-xs font-bold text-rose-500 hover:underline">Kosongkan</button>
-                        </div>
-                        <div class="space-y-2.5 max-h-64 overflow-y-auto">
-                            ${cart.length === 0 ? `<div class="text-center py-8 text-xs text-slate-400">Keranjang masih kosong.</div>` : cart.map(c => `
-                                <div class="flex items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-xl">
-                                    <div class="min-w-0 flex-1">
-                                        <div class="text-xs font-bold text-slate-800 truncate">${c.name}</div>
-                                        <div class="text-[11px] text-indigo-600 font-bold">${rupiah(c.price)}</div>
-                                    </div>
-                                    <div class="flex items-center gap-1.5">
-                                        <button onclick="updateCartQty('${c.id}', -1)" class="w-6 h-6 rounded-lg bg-white border border-slate-200 font-bold text-xs">-</button>
-                                        <span class="text-xs font-bold w-5 text-center">${c.qty}</span>
-                                        <button onclick="updateCartQty('${c.id}', 1)" class="w-6 h-6 rounded-lg bg-white border border-slate-200 font-bold text-xs">+</button>
-                                    </div>
-                                </div>
-                            `).join('')}
-                        </div>
-                        <div class="border-t border-slate-100 pt-3 flex items-center justify-between">
-                            <span class="text-xs font-bold text-slate-500">Total Bayar</span>
-                            <span class="text-lg font-extrabold text-indigo-600">${rupiah(total)}</span>
-                        </div>
-                        <select id="payMethod" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold">
-                            <option value="Tunai">Tunai</option>
-                            <option value="QRIS">QRIS</option>
-                            <option value="Transfer">Transfer Bank</option>
-                        </select>
-                        <button onclick="checkoutCart()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs">Selesaikan Transaksi</button>
-                    </div>
-                </div>
-            `;
-        }
-
-        function addToCart(id) {
-            const p = db.products.find(x => x.id === id);
-            if (!p) return;
-            const ex = cart.find(c => c.id === id);
-            if (ex) ex.qty += 1;
-            else cart.push({ id: p.id, name: p.name, price: p.price, qty: 1 });
-            renderPage();
-        }
-
-        function updateCartQty(id, delta) {
-            const ex = cart.find(c => c.id === id);
-            if (!ex) return;
-            ex.qty += delta;
-            if (ex.qty <= 0) cart = cart.filter(c => c.id !== id);
-            renderPage();
-        }
-
-        function checkoutCart() {
-            if (cart.length === 0) return showToast('Keranjang masih kosong!', 'error');
-            const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
-            const method = document.getElementById('payMethod').value;
-            const branchId = activeBranch === 'all' ? (getAccessibleBranches()[0]?.id || 'b1') : activeBranch;
-
-            cart.forEach(c => {
-                const p = db.products.find(x => x.id === c.id);
-                if (p && p.stocks) {
-                    p.stocks[branchId] = Math.max(0, Number(p.stocks[branchId] || 0) - c.qty);
-                }
-            });
-
-            db.sales.unshift({
-                id: 'TRX-' + Date.now().toString().slice(-6),
-                date: new Date().toLocaleString('id-ID'),
-                branchId,
-                userId: currentUser.id,
-                userName: currentUser.name,
-                ownerId: currentUser.ownerId || currentUser.id,
-                items: [...cart],
-                total,
-                method
-            });
-            cart = [];
-            saveDB();
-            renderPage();
-            showToast('Transaksi berhasil disimpan!', 'success');
-        }
-
-        function quickDigitalOrder(code) {
-            selectedDigitalCode = code;
-            const dp = db.digitalProducts.find(x => x.code === code);
-            if (dp) selectedDigitalCat = dp.cat;
-            goPage('digital');
-        }
-
-        // ======================== PENCARIAN DENGAN FOKUS TERJAGA ========================
-        function onDigitalSearch(val) {
-            digitalSearch = val;
-            renderPage();
-            const el = document.getElementById('digitalSearchInput');
-            if (el) {
-                el.focus();
-                el.setSelectionRange(el.value.length, el.value.length);
+            if (db.apiConfig.syncUrl && (page === 'users' || page === 'pos' || page === 'reports')) {
+                pullFromCloud(true).then(ok => {
+                    if (ok) {
+                        updateNotifBadge();
+                        renderPage();
+                    }
+                });
             }
         }
 
@@ -1861,8 +1670,10 @@
             `);
         }
 
-        // ======================== 11. NOTIFIKASI SUPER ADMIN ========================
-        function openNotifModal() {
+        async function openNotifModal() {
+            if (db.apiConfig.syncUrl) {
+                await pullFromCloud(true);
+            }
             db.notifications.forEach(n => { if (n.status !== 'pending') n.read = true; });
             saveDB();
             updateNotifBadge();
@@ -1912,6 +1723,210 @@
             updateNotifBadge();
             openNotifModal();
             showToast('Deposit ditolak.', 'info');
+        }
+
+        // ======================== HELPER & AUTH ========================
+        function rupiah(n) {
+            return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+        }
+
+        function showToast(msg, type = 'info') {
+            const box = document.getElementById('toastBox');
+            if (!box) return;
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg text-xs font-bold transition-all ${colors[type] || colors.info}`;
+            el.textContent = msg;
+            box.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 300);
+            }, 3000);
+        }
+
+        function openModal(title, bodyHtml) {
+            const overlay = document.getElementById('modalOverlay');
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalBody').innerHTML = bodyHtml;
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeModal() {
+            const overlay = document.getElementById('modalOverlay');
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+
+        function toggleSidebar(show) {
+            const sb = document.getElementById('sidebar');
+            const ov = document.getElementById('sidebarOverlay');
+            if (!sb || !ov) return;
+            if (show) {
+                sb.classList.remove('-translate-x-full');
+                ov.classList.remove('hidden');
+            } else {
+                sb.classList.add('-translate-x-full');
+                ov.classList.add('hidden');
+            }
+        }
+
+        function detectDigitalCategory(name, code) {
+            const s = (String(name || '') + ' ' + String(code || '')).toLowerCase();
+            if (/dana|ovo|gopay|go-pay|shopeepay|spay|linkaja|maxim|grab|gojek|emoney|e-money|brizzi|tapcash|flazz/.test(s)) return 'ewallet';
+            if (/pln|token|listrik/.test(s)) return 'pln';
+            if (/ml|mobile legend|ff|free fire|pubg|valorant|genshin|steam|game|diamond|uc |voucher game|garena|higgs/.test(s)) return 'game';
+            if (/wifi|id\.wifi|indihome/.test(s)) return 'wifi';
+            if (/data|internet|kuota|gb|aigo|bronets|freedom|combo/.test(s)) return 'data';
+            if (/sms|telp|telepon|nelpon|voice/.test(s)) return 'sms';
+            if (/transfer|trf/.test(s)) return 'transfer';
+            if (/aktivasi|kosong|inject|perdana/.test(s)) return 'aktivasi';
+            if (/bpjs|pdam|pasca|tagihan|ppob|cicilan|pbb|telkom/.test(s)) return 'ppob';
+            return 'pulsa';
+        }
+
+        async function pushToCloudSilent() {
+            const url = (db.apiConfig.syncUrl || DEFAULT_SYNC_URL || '').trim();
+            if (!url) return false;
+            try {
+                await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ data: db })
+                });
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        async function pushToCloudManual() {
+            const ok = await pushToCloudSilent();
+            if (ok) showToast('Data berhasil dikirim ke server!', 'success');
+            else showToast('Gagal mengirim data ke server.', 'error');
+        }
+
+        function switchAuthMode(mode) {
+            const lf = document.getElementById('loginForm');
+            const rf = document.getElementById('registerForm');
+            if (mode === 'register') {
+                lf.classList.add('hidden');
+                rf.classList.remove('hidden');
+            } else {
+                rf.classList.add('hidden');
+                lf.classList.remove('hidden');
+            }
+        }
+
+        function toggleLoginOpeningCash() {
+            const uName = (document.getElementById('loginUsername').value || '').trim().toLowerCase();
+            const u = db.users.find(x => x.username.toLowerCase() === uName);
+            const wrap = document.getElementById('openingCashWrap');
+            if (wrap) wrap.classList.toggle('hidden', !(u && u.role === 'kasir'));
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const username = (document.getElementById('loginUsername').value || '').trim().toLowerCase();
+            const password = document.getElementById('loginPassword').value;
+            if (db.apiConfig.syncUrl) {
+                await pullFromCloud(true);
+            }
+            const user = db.users.find(u => u.username.toLowerCase() === username && u.password === password);
+            if (!user) {
+                return showToast('Username atau password salah!', 'error');
+            }
+            currentUser = user;
+            localStorage.setItem(SESSION_KEY, JSON.stringify({ id: user.id }));
+            activeBranch = user.role === 'kasir' ? user.branchId : 'all';
+            activePage = 'pos';
+            initAppShell();
+            showToast(`Selamat datang, ${user.name}!`, 'success');
+        }
+
+        async function handleRegister(e) {
+            e.preventDefault();
+            if (db.apiConfig.syncUrl) {
+                await pullFromCloud(true);
+            }
+            const name = document.getElementById('regName').value.trim();
+            const username = document.getElementById('regUsername').value.trim().toLowerCase().replace(/\s+/g, '');
+            const phone = document.getElementById('regPhone').value.trim();
+            const password = document.getElementById('regPassword').value;
+
+            if (db.users.some(u => u.username.toLowerCase() === username)) {
+                return showToast('Username sudah terdaftar!', 'error');
+            }
+            const id = 'u_' + Date.now();
+            const newUser = { id, name, username, password, role: 'mitra', branchId: 'all', balance: 0, phone, ownerId: id };
+            db.users.push(newUser);
+            db.notifications.unshift({
+                id: 'n_' + Date.now(),
+                type: 'register',
+                userId: id,
+                title: `Mitra Baru: ${name}`,
+                message: `@${username} • WA: ${phone}`,
+                time: new Date().toLocaleString('id-ID'),
+                read: false,
+                status: 'info'
+            });
+            saveDB(true);
+            currentUser = newUser;
+            localStorage.setItem(SESSION_KEY, JSON.stringify({ id }));
+            activeBranch = 'all';
+            activePage = 'pos';
+            initAppShell();
+            showToast('Pendaftaran Mitra berhasil!', 'success');
+        }
+
+        function handleLogout() {
+            currentUser = null;
+            localStorage.removeItem(SESSION_KEY);
+            cart = [];
+            initAppShell();
+        }
+
+        function initAppShell() {
+            const authScreen = document.getElementById('authScreen');
+            const appShell = document.getElementById('appShell');
+            if (!currentUser) {
+                authScreen.classList.remove('hidden');
+                appShell.classList.add('hidden');
+                if (window.lucide) lucide.createIcons();
+                return;
+            }
+            const liveUser = db.users.find(u => u.id === currentUser.id) || currentUser;
+            currentUser = liveUser;
+
+            authScreen.classList.add('hidden');
+            appShell.classList.remove('hidden');
+
+            document.getElementById('userAvatar').textContent = (liveUser.name || 'U').charAt(0).toUpperCase();
+            document.getElementById('userDisplayName').textContent = liveUser.name;
+            document.getElementById('userUsernameTop').textContent = '@' + liveUser.username;
+            document.getElementById('userRoleBadge').textContent = liveUser.role === 'admin' ? 'SUPER ADMIN' : (liveUser.role === 'mitra' ? 'ADMIN MITRA' : 'KASIR');
+
+            renderSidebar();
+            renderBranchSelector();
+            updateNotifBadge();
+            renderPage();
+
+            if (db.apiConfig.syncUrl) {
+                pullFromCloud(true).then(ok => {
+                    if (ok && currentUser) {
+                        const updated = db.users.find(u => u.id === currentUser.id);
+                        if (updated) currentUser = updated;
+                        renderBranchSelector();
+                        updateNotifBadge();
+                        renderPage();
+                    }
+                });
+            }
         }
 
         // ======================== INISIALISASI ========================
