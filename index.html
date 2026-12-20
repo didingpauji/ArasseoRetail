@@ -3,1361 +3,1655 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KasirPro Multi-Cabang — POS, Stok &amp; Produk Digital</title>
-    <meta name="theme-color" content="#4f46e5">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <title>KasirPro Multi-Cabang & PPOB</title>
+    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Font: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Inter', sans-serif; }
-        .tabular-nums { font-variant-numeric: tabular-nums; }
-        @keyframes modalPop {
-            from { opacity: 0; transform: scale(0.96) translateY(8px); }
-            to { opacity: 1; transform: scale(1) translateY(0); }
-        }
-        .modal-animate { animation: modalPop 0.18s ease-out; }
-        /* Custom scrollbar */
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
-        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
 
-    <!-- ==================== TOAST NOTIFICATION ==================== -->
-    <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+    <!-- ==================== GLOBAL TOAST ==================== -->
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] hidden px-5 py-3 rounded-2xl shadow-xl text-sm font-semibold text-white transition-all max-w-[92vw] text-center"></div>
 
-    <!-- ==================== HALAMAN LOGIN / DAFTAR ==================== -->
-    <div id="login-screen" class="min-h-screen bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 flex items-center justify-center p-4 sm:p-6">
-        <div class="w-full max-w-4xl bg-white rounded-3xl shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-2 border border-white/10">
-            <!-- Panel Kiri: Branding -->
-            <div class="bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 p-8 sm:p-10 text-white flex flex-col justify-between relative overflow-hidden">
-                <div class="relative z-10">
-                    <div class="inline-flex items-center gap-2.5 bg-white/15 backdrop-blur-sm px-3.5 py-2 rounded-2xl border border-white/20 mb-8">
-                        <div class="w-8 h-8 rounded-xl bg-white text-indigo-700 flex items-center justify-center font-bold shadow-sm">
-                            <i data-lucide="store" class="w-4 h-4"></i>
-                        </div>
-                        <span class="font-bold text-sm tracking-tight">KasirPro Multi-Cabang</span>
+    <!-- ==================== VIEW: AUTH (LOGIN & DAFTAR) ==================== -->
+    <div id="auth-view" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-indigo-950 via-indigo-900 to-slate-900">
+        <div class="w-full max-w-4xl bg-white rounded-3xl shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-2">
+            <!-- Panel Kiri Branding -->
+            <div class="bg-gradient-to-br from-indigo-600 to-violet-700 p-8 md:p-10 text-white flex flex-col justify-between">
+                <div>
+                    <div class="inline-flex items-center gap-2.5 bg-white/15 backdrop-blur px-4 py-2 rounded-2xl mb-6">
+                        <i data-lucide="store" class="w-5 h-5"></i>
+                        <span class="font-bold tracking-tight">KasirPro Multi-Cabang</span>
                     </div>
-                    <h1 class="text-2xl sm:text-3xl font-extrabold leading-tight mb-3">Kelola Kasir, Stok &amp; Produk Digital Lebih Cepat</h1>
-                    <p class="text-indigo-100 text-sm leading-relaxed">Aplikasi POS &amp; manajemen inventori multi-cabang yang dilengkapi transaksi produk digital (PPOB), manajemen mitra, dan laporan kasir otomatis.</p>
+                    <h1 class="text-3xl font-extrabold leading-tight mb-3">Kelola Kasir, Stok & Produk Digital</h1>
+                    <p class="text-indigo-100 text-sm leading-relaxed">
+                        Sistem 3 level akun (Super Admin, Admin Mitra & Kasir) dengan manajemen cabang mandiri, stok per cabang, katalog harga, dan transaksi PPOB lengkap.
+                    </p>
                 </div>
-                <div class="relative z-10 mt-8 pt-6 border-t border-white/15">
-                    <div class="grid grid-cols-2 gap-3 text-xs text-indigo-100">
-                        <div class="bg-white/10 rounded-xl p-3 border border-white/10">
-                            <div class="font-bold text-white flex items-center gap-1.5"><i data-lucide="zap" class="w-3.5 h-3.5 text-amber-300"></i> Produk Digital</div>
-                            <div class="text-[11px] text-indigo-200 mt-1">Pulsa, Kuota &amp; Token PLN siap jual.</div>
-                        </div>
-                        <div class="bg-white/10 rounded-xl p-3 border border-white/10">
-                            <div class="font-bold text-white flex items-center gap-1.5"><i data-lucide="users" class="w-3.5 h-3.5 text-emerald-300"></i> Sistem Mitra</div>
-                            <div class="text-[11px] text-indigo-200 mt-1">Daftar mandiri &amp; topup saldo mudah.</div>
-                        </div>
+                <div class="mt-8 grid grid-cols-2 gap-3 text-xs">
+                    <div class="bg-white/10 rounded-2xl p-3.5">
+                        <div class="font-bold mb-1">10 Kategori PPOB</div>
+                        <div class="text-indigo-100">Pulsa, Data, E-Wallet, Token PLN, Game, dll.</div>
+                    </div>
+                    <div class="bg-white/10 rounded-2xl p-3.5">
+                        <div class="font-bold mb-1">Multi-Cabang</div>
+                        <div class="text-indigo-100">Cabang, stok, harga & kasir diatur oleh Mitra.</div>
                     </div>
                 </div>
             </div>
 
-            <!-- Panel Kanan: Form Login & Daftar -->
-            <div class="p-8 sm:p-10 flex flex-col justify-center">
+            <!-- Panel Kanan Form -->
+            <div class="p-8 md:p-10 flex flex-col justify-center">
                 <!-- FORM LOGIN -->
-                <div id="auth-login-box">
-                    <div class="mb-6">
-                        <h2 class="text-xl font-extrabold text-slate-900">Masuk ke Sistem</h2>
-                        <p class="text-xs text-slate-500 mt-1">Silakan masuk menggunakan username dan password akun Anda.</p>
-                    </div>
-                    <form action="javascript:void(0);" onsubmit="handleLogin(event); return false;" class="space-y-4">
+                <div id="login-box">
+                    <h2 class="text-2xl font-bold text-slate-900 mb-1">Masuk ke Sistem</h2>
+                    <p class="text-sm text-slate-500 mb-6">Masukkan username dan password akun Anda.</p>
+
+                    <form action="javascript:void(0);" onsubmit="handleLogin(event)" class="space-y-4">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Username</label>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Username</label>
                             <div class="relative">
                                 <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                                <input type="text" id="login-username" required oninput="toggleLoginOpeningCash()" placeholder="Masukkan username"
-                                    class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition">
+                                <input id="login-username" type="text" required placeholder="Masukkan username"
+                                    oninput="checkLoginRoleHint()"
+                                    class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm">
                             </div>
                         </div>
+
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Password</label>
                             <div class="relative">
                                 <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                                <input type="password" id="login-password" required placeholder="••••••••"
-                                    class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition">
+                                <input id="login-password" type="password" required placeholder="Masukkan password"
+                                    class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm">
                             </div>
                         </div>
+
                         <div id="login-opening-cash-wrap" class="hidden">
-                            <label class="block text-xs font-semibold text-slate-700 mb-1.5 flex items-center justify-between">
+                            <label class="flex items-center justify-between text-xs font-semibold text-slate-600 mb-1.5">
                                 <span>Saldo Awal Kasir (Modal Laci)</span>
-                                <span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">Khusus Kasir</span>
+                                <span class="text-[10px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full">Khusus Kasir</span>
                             </label>
-                            <div class="relative">
-                                <span class="text-xs font-bold text-emerald-600 absolute left-3.5 top-1/2 -translate-y-1/2">Rp</span>
-                                <input type="number" id="login-opening-cash" min="0" value="0" placeholder="200000"
-                                    class="w-full pl-10 pr-4 py-2.5 bg-emerald-50/40 border border-emerald-200/80 rounded-xl text-sm font-bold text-slate-800 tabular-nums focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition">
-                            </div>
+                            <input id="login-opening-cash" type="number" min="0" value="0"
+                                class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-emerald-50/40 focus:bg-white focus:border-emerald-500 outline-none text-sm font-semibold">
                         </div>
-                        <button type="submit" id="login-submit-btn" class="w-full py-3 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-semibold rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 text-sm active:scale-[0.99]">
-                            <i data-lucide="log-in" class="w-4 h-4"></i> Masuk ke Sistem
+
+                        <button type="submit"
+                            class="w-full py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-lg shadow-indigo-200 transition flex items-center justify-center gap-2">
+                            <i data-lucide="log-in" class="w-4 h-4"></i>
+                            Masuk ke Aplikasi
                         </button>
                     </form>
-                    <div class="mt-5 pt-4 border-t border-slate-100 text-center text-xs text-slate-500">
-                        Belum memiliki akun?
-                        <button type="button" onclick="toggleAuthMode('register')" class="font-bold text-indigo-600 hover:text-indigo-800 hover:underline ml-1">Daftar Sekarang</button>
+
+                    <div class="mt-6 text-center text-sm text-slate-500">
+                        Belum memiliki akun mitra?
+                        <button type="button" onclick="switchAuthMode('register')" class="font-semibold text-indigo-600 hover:text-indigo-700 underline ml-1">
+                            Daftar Sebagai Admin Mitra
+                        </button>
                     </div>
                 </div>
 
-                <!-- FORM DAFTAR (MITRA BARU) -->
-                <div id="auth-register-box" class="hidden">
-                    <div class="mb-5">
-                        <h2 class="text-xl font-extrabold text-slate-900">Daftar Akun Baru</h2>
-                        <p class="text-xs text-slate-500 mt-1">Daftar untuk langsung melihat harga produk digital dan bertransaksi.</p>
-                    </div>
-                    <form action="javascript:void(0);" onsubmit="handleRegister(event); return false;" class="space-y-3.5">
+                <!-- FORM DAFTAR MITRA -->
+                <div id="register-box" class="hidden">
+                    <h2 class="text-2xl font-bold text-slate-900 mb-1">Daftar Admin Mitra</h2>
+                    <p class="text-sm text-slate-500 mb-5">Buat akun untuk mengelola cabang, kasir, stok, dan produk digital Anda.</p>
+
+                    <form action="javascript:void(0);" onsubmit="handleRegister(event)" class="space-y-3.5">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Toko / Lengkap</label>
-                            <input type="text" id="reg-name" required placeholder="Contoh: Konter Berkah"
-                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-indigo-500 outline-none">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Lengkap / Usaha</label>
+                            <input id="reg-name" type="text" required placeholder="Contoh: Toko Berkah Jaya"
+                                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none text-sm">
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">No. WhatsApp</label>
-                            <input type="text" id="reg-phone" required placeholder="Contoh: 081234567890"
-                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-indigo-500 outline-none">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Username</label>
+                            <input id="reg-username" type="text" required placeholder="Contoh: berkahjaya"
+                                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none text-sm">
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Username</label>
-                                <input type="text" id="reg-username" required placeholder="username"
-                                    class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-indigo-500 outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-                                <input type="password" id="reg-password" required placeholder="••••••••"
-                                    class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-indigo-500 outline-none">
-                            </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">No. WhatsApp / HP</label>
+                            <input id="reg-phone" type="tel" required placeholder="08xxxxxxxxxx"
+                                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none text-sm">
                         </div>
-                        <button type="submit" class="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 text-sm">
-                            <i data-lucide="user-plus" class="w-4 h-4"></i> Daftar &amp; Masuk Sekarang
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+                            <input id="reg-password" type="password" required minlength="3" placeholder="Minimal 3 karakter"
+                                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none text-sm">
+                        </div>
+                        <button type="submit"
+                            class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-lg shadow-indigo-200 transition">
+                            Daftar & Masuk Sekarang
                         </button>
                     </form>
-                    <div class="mt-4 pt-4 border-t border-slate-100 text-center text-xs text-slate-500">
+
+                    <div class="mt-5 text-center text-sm text-slate-500">
                         Sudah punya akun?
-                        <button type="button" onclick="toggleAuthMode('login')" class="font-bold text-indigo-600 hover:text-indigo-800 hover:underline ml-1">Kembali Login</button>
+                        <button type="button" onclick="switchAuthMode('login')" class="font-semibold text-indigo-600 hover:text-indigo-700 underline ml-1">
+                            Kembali ke Login
+                        </button>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- ==================== APLIKASI UTAMA ==================== -->
-    <div id="app-shell" class="hidden min-h-screen flex bg-slate-50">
-        <!-- Overlay Mobile Sidebar -->
-        <div id="sidebar-overlay" onclick="toggleSidebar(false)" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden"></div>
+    <!-- ==================== VIEW: MAIN APP SHELL ==================== -->
+    <div id="app-view" class="hidden min-h-screen flex">
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="sidebar-backdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-slate-900/50 z-40 hidden lg:hidden"></div>
 
-        <!-- SIDEBAR -->
-        <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
-            <div class="h-16 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-sm">
-                        <i data-lucide="store" class="w-5 h-5"></i>
+        <!-- Sidebar -->
+        <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-white border-r border-slate-200 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0">
+            <div class="flex flex-col h-full overflow-y-auto">
+                <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-200">
+                            <i data-lucide="store" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <div class="font-extrabold text-slate-900 leading-tight">KasirPro</div>
+                            <div class="text-[11px] text-slate-400 font-medium">Multi-Cabang & PPOB</div>
+                        </div>
                     </div>
-                    <div>
-                        <div class="font-extrabold text-sm text-slate-900 leading-none">KasirPro</div>
-                        <div class="text-[10px] font-medium text-slate-500 mt-0.5">Multi-Cabang &amp; PPOB</div>
+                    <button onclick="toggleSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- Navigation -->
+                <nav id="sidebar-nav" class="p-3 space-y-1 flex-1"></nav>
+
+                <!-- User Footer -->
+                <div class="p-4 border-t border-slate-100 bg-slate-50/70">
+                    <div class="flex items-center gap-3 mb-3">
+                        <div id="user-avatar" class="w-9 h-9 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-sm shrink-0">A</div>
+                        <div class="min-w-0">
+                            <div id="user-display-name" class="text-sm font-bold text-slate-900 truncate">Admin</div>
+                            <div id="user-display-role" class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">SUPER ADMIN</div>
+                        </div>
                     </div>
-                </div>
-                <button onclick="toggleSidebar(false)" class="lg:hidden p-1.5 rounded-lg hover:bg-slate-100">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
-            </div>
-
-            <nav class="flex-1 overflow-y-auto p-3 space-y-1 text-sm">
-                <div id="nav-group-dashboard" class="mb-2">
-                    <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Ringkasan</div>
-                    <button onclick="switchPage('dashboard')" data-page="dashboard" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-semibold text-slate-600 hover:bg-slate-100 transition">
-                        <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard
+                    <button onclick="handleLogout()" class="w-full py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Keluar
                     </button>
                 </div>
-
-                <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Transaksi</div>
-                <button id="nav-pos" onclick="switchPage('pos')" data-page="pos" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-semibold text-slate-600 hover:bg-slate-100 transition">
-                    <i data-lucide="shopping-cart" class="w-4 h-4"></i> Kasir (POS)
-                </button>
-                <button id="nav-digital" onclick="switchPage('digital')" data-page="digital" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-semibold text-slate-600 hover:bg-slate-100 transition">
-                    <i data-lucide="zap" class="w-4 h-4"></i> Produk Digital (PPOB)
-                </button>
-
-                <div id="nav-group-inventory" class="pt-2">
-                    <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Inventori</div>
-                    <button id="nav-products" onclick="switchPage('products')" data-page="products" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-semibold text-slate-600 hover:bg-slate-100 transition">
-                        <i data-lucide="package" class="w-4 h-4"></i> Produk &amp; Stok
-                    </button>
-                </div>
-
-                <div class="pt-2">
-                    <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Laporan</div>
-                    <button id="nav-reports" onclick="switchPage('reports')" data-page="reports" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-semibold text-slate-600 hover:bg-slate-100 transition">
-                        <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Laporan Penjualan
-                    </button>
-                </div>
-
-                <div id="nav-group-settings" class="pt-2">
-                    <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Admin &amp; Mitra</div>
-                    <button onclick="switchPage('downlines')" data-page="downlines" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-semibold text-slate-600 hover:bg-slate-100 transition">
-                        <i data-lucide="users" class="w-4 h-4"></i> Mitra &amp; Downline
-                    </button>
-                    <button onclick="switchPage('settings')" data-page="settings" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-semibold text-slate-600 hover:bg-slate-100 transition">
-                        <i data-lucide="settings" class="w-4 h-4"></i> Cabang &amp; Pengaturan
-                    </button>
-                </div>
-            </nav>
-
-            <!-- Info User & Logout -->
-            <div class="p-3 border-t border-slate-200 space-y-2 shrink-0">
-                <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200/70">
-                    <div id="sidebar-user-avatar" class="w-8 h-8 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0">A</div>
-                    <div class="min-w-0 flex-1">
-                        <div id="sidebar-user-name" class="text-xs font-bold text-slate-900 truncate">Admin</div>
-                        <div id="sidebar-user-role" class="text-[10px] font-medium text-slate-500 uppercase">ADMIN</div>
-                    </div>
-                </div>
-                <button id="btn-close-shift-sidebar" onclick="handleCloseShift()" class="hidden w-full py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold flex items-center justify-center gap-1.5 transition">
-                    <i data-lucide="clock" class="w-3.5 h-3.5"></i> Tutup Shift Kasir
-                </button>
-                <button onclick="handleLogout()" class="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold flex items-center justify-center gap-1.5 transition">
-                    <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Keluar
-                </button>
             </div>
         </aside>
 
-        <!-- KONTEN UTAMA -->
+        <!-- Main Content Area -->
         <div class="flex-1 flex flex-col min-w-0">
-            <!-- TOPBAR -->
-            <header class="sticky top-0 z-20 h-16 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-3 shrink-0">
+            <!-- Topbar -->
+            <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200 px-4 lg:px-6 h-16 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
-                    <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700">
+                    <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100">
                         <i data-lucide="menu" class="w-5 h-5"></i>
                     </button>
-                    <h1 id="page-title" class="text-base sm:text-lg font-extrabold text-slate-900 truncate">Kasir (POS)</h1>
+                    <h2 id="page-title" class="text-base sm:text-lg font-extrabold text-slate-900 truncate">Kasir (POS)</h2>
                 </div>
+
                 <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-                    <!-- Notifikasi Admin -->
-                    <button id="btn-admin-notif" onclick="openAdminNotificationsModal()" class="hidden relative p-2 rounded-xl bg-slate-100 hover:bg-indigo-50 border border-slate-200 text-slate-700 hover:text-indigo-700 transition" title="Notifikasi Admin">
-                        <i data-lucide="bell" class="w-4 h-4"></i>
-                        <span id="admin-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
-                    </button>
-                    <!-- Topup Saldo (Mitra) -->
-                    <button id="btn-mitra-topup" onclick="openModal('modal-request-topup')" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
-                        <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Topup Saldo</span>
-                    </button>
-                    <!-- Pilih Cabang -->
-                    <div class="flex items-center gap-1.5 bg-slate-100 border border-slate-200 rounded-xl px-2.5 py-1.5">
-                        <i data-lucide="map-pin" class="w-3.5 h-3.5 text-indigo-600 shrink-0"></i>
-                        <select id="global-branch-select" onchange="changeActiveBranch(this.value)" class="bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer pr-1 max-w-[130px] sm:max-w-none"></select>
+                    <!-- Branch Selector -->
+                    <div class="relative flex items-center bg-slate-100 rounded-xl px-2.5 py-1.5">
+                        <i data-lucide="map-pin" class="w-3.5 h-3.5 text-indigo-600 mr-1.5 shrink-0"></i>
+                        <select id="branch-selector" onchange="onBranchChange(this.value)" class="bg-transparent text-xs font-semibold text-slate-700 outline-none max-w-[130px] sm:max-w-[180px] truncate"></select>
+                    </div>
+
+                    <!-- Admin Notification Bell -->
+                    <div id="notif-bell-wrap" class="relative hidden">
+                        <button onclick="toggleNotifPanel()" class="relative p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                            <i data-lucide="bell" class="w-4 h-4"></i>
+                            <span id="notif-badge" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+                        </button>
+                        <div id="notif-panel" class="hidden fixed sm:absolute right-3 sm:right-0 top-16 sm:top-12 w-[92vw] sm:w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
+                            <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                                <span class="text-xs font-bold text-slate-900">Notifikasi Super Admin</span>
+                                <button onclick="toggleNotifPanel(false)" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+                            </div>
+                            <div id="notif-list" class="max-h-80 overflow-y-auto divide-y divide-slate-100"></div>
+                        </div>
                     </div>
                 </div>
             </header>
 
-            <!-- BODY HALAMAN -->
-            <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
-
-                <!-- 1. DASHBOARD ADMIN -->
-                <section id="page-dashboard" class="page-section hidden space-y-5">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-                            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
-                                <span>Total Omzet Hari Ini</span>
-                                <i data-lucide="trending-up" class="w-4 h-4 text-emerald-600"></i>
-                            </div>
-                            <div id="dash-today-sales" class="text-2xl font-extrabold text-slate-900 mt-2 tabular-nums">Rp 0</div>
-                        </div>
-                        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-                            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
-                                <span>Saldo Server API</span>
-                                <i data-lucide="wallet" class="w-4 h-4 text-indigo-600"></i>
-                            </div>
-                            <div id="dash-api-balance" class="text-2xl font-extrabold text-indigo-700 mt-2 tabular-nums">Rp 0</div>
-                        </div>
-                        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-                            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
-                                <span>Jumlah Produk Toko</span>
-                                <i data-lucide="package" class="w-4 h-4 text-amber-600"></i>
-                            </div>
-                            <div id="dash-product-count" class="text-2xl font-extrabold text-slate-900 mt-2 tabular-nums">0</div>
-                        </div>
-                        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-                            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
-                                <span>Mitra / Downline Aktif</span>
-                                <i data-lucide="users" class="w-4 h-4 text-violet-600"></i>
-                            </div>
-                            <div id="dash-mitra-count" class="text-2xl font-extrabold text-slate-900 mt-2 tabular-nums">0</div>
-                        </div>
-                    </div>
-
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-                        <h3 class="font-bold text-slate-900 text-sm mb-3">Transaksi Terbaru</h3>
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-left text-xs">
-                                <thead class="bg-slate-50 text-slate-500 uppercase font-bold">
-                                    <tr>
-                                        <th class="px-3 py-2.5 rounded-l-lg">Waktu</th>
-                                        <th class="px-3 py-2.5">Kasir / Mitra</th>
-                                        <th class="px-3 py-2.5">Cabang</th>
-                                        <th class="px-3 py-2.5">Metode</th>
-                                        <th class="px-3 py-2.5 text-right rounded-r-lg">Total</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="dash-recent-sales" class="divide-y divide-slate-100"></tbody>
-                            </table>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 2. KASIR (POS) -->
-                <section id="page-pos" class="page-section space-y-4">
-                    <!-- Banner Saldo Live Server / Mitra -->
-                    <div class="bg-gradient-to-r from-indigo-600 via-indigo-700 to-violet-700 rounded-2xl p-4 sm:p-5 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="flex items-center gap-3.5">
-                            <div class="w-11 h-11 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
-                                <i data-lucide="wallet" class="w-5 h-5"></i>
-                            </div>
-                            <div>
-                                <div id="pos-balance-label" class="text-[11px] font-medium text-indigo-100">Saldo Live Server API</div>
-                                <div id="pos-api-balance" class="text-xl sm:text-2xl font-extrabold tabular-nums">Rp 0</div>
-                            </div>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" onclick="openModal('modal-request-topup')" id="pos-btn-topup" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition shadow-sm">
-                                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Topup Saldo
-                            </button>
-                            <button type="button" onclick="checkApiBalance()" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white/15 hover:bg-white/25 border border-white/20 rounded-xl text-xs font-semibold transition">
-                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Cek Saldo
-                            </button>
-                            <button type="button" onclick="switchPage('digital')" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white text-indigo-700 hover:bg-indigo-50 rounded-xl text-xs font-bold transition shadow-sm">
-                                <i data-lucide="zap" class="w-3.5 h-3.5"></i> Transaksi Digital
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                        <!-- Katalog Produk -->
-                        <div class="lg:col-span-2 space-y-3">
-                            <div class="bg-white rounded-2xl border border-slate-200 p-3 flex flex-col sm:flex-row gap-2.5">
-                                <div class="flex bg-slate-100 p-1 rounded-xl shrink-0">
-                                    <button type="button" id="pos-tab-retail" onclick="setPosTab('retail')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-sm transition">Produk Toko</button>
-                                    <button type="button" id="pos-tab-digital" onclick="setPosTab('digital')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">Produk Digital</button>
-                                </div>
-                                <div class="relative flex-1">
-                                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-                                    <input type="text" id="pos-search" oninput="renderPos()" placeholder="Cari nama barang / SKU / pulsa..." class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-indigo-500 outline-none">
-                                </div>
-                            </div>
-                            <div id="pos-product-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
-                        </div>
-
-                        <!-- Keranjang Belanja -->
-                        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col h-fit sticky top-20">
-                            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                                <h3 class="font-bold text-sm text-slate-900 flex items-center gap-2"><i data-lucide="shopping-bag" class="w-4 h-4 text-indigo-600"></i> Keranjang</h3>
-                                <button onclick="clearCart()" class="text-[11px] font-semibold text-rose-600 hover:underline">Kosongkan</button>
-                            </div>
-                            <div id="pos-cart-items" class="py-3 space-y-2.5 max-h-[300px] overflow-y-auto divide-y divide-slate-100"></div>
-                            <div class="pt-3 border-t border-slate-200 space-y-3">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-semibold text-slate-500">Total Tagihan</span>
-                                    <span id="pos-cart-total" class="text-lg font-extrabold text-indigo-700 tabular-nums">Rp 0</span>
-                                </div>
-                                <div>
-                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Metode Pembayaran</label>
-                                    <select id="pos-payment-method" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold outline-none">
-                                        <option value="Tunai">Tunai</option>
-                                        <option value="QRIS">QRIS</option>
-                                        <option value="Transfer">Transfer Bank</option>
-                                    </select>
-                                </div>
-                                <button onclick="checkoutCart()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-sm shadow-sm transition flex items-center justify-center gap-2">
-                                    <i data-lucide="check-circle" class="w-4 h-4"></i> Bayar Sekarang
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 3. PRODUK DIGITAL (PPOB) -->
-                <section id="page-digital" class="page-section hidden space-y-5">
-                    <!-- Kartu Saldo Live -->
-                    <div class="bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 rounded-2xl p-6 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div class="flex items-center gap-4">
-                            <div class="w-12 h-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center">
-                                <i data-lucide="radio" class="w-6 h-6"></i>
-                            </div>
-                            <div>
-                                <div class="flex items-center gap-2">
-                                    <span id="digital-balance-label" class="text-xs font-medium text-indigo-100">Saldo Server API H2H</span>
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-400/25 text-emerald-100 border border-emerald-300/40">LIVE API</span>
-                                </div>
-                                <div id="digital-balance" class="text-3xl font-extrabold mt-1 tabular-nums">Rp 0</div>
-                            </div>
-                        </div>
-                        <div class="flex flex-wrap gap-2">
-                            <button onclick="checkApiBalance()" class="px-4 py-2 bg-white/15 hover:bg-white/25 border border-white/20 rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
-                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Cek Saldo
-                            </button>
-                            <button id="btn-toggle-api-settings" onclick="toggleApiSettingsPanel()" class="hidden px-4 py-2 bg-white text-indigo-700 hover:bg-indigo-50 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
-                                <i data-lucide="settings" class="w-3.5 h-3.5"></i> Pengaturan API
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Panel Pengaturan API (Khusus Admin) -->
-                    <div id="api-settings-panel" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2"><i data-lucide="key" class="w-4 h-4 text-indigo-600"></i> Konfigurasi Server API H2H</h3>
-                                <p class="text-[11px] text-slate-500 mt-0.5">Hanya terlihat oleh Admin. Pilih format koneksi server provider Anda.</p>
-                            </div>
-                            <button onclick="toggleApiSettingsPanel()" class="p-1.5 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
-                        </div>
-                        <form onsubmit="saveApiConfig(event)" class="space-y-3.5">
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Provider API</label>
-                                <select id="api-provider" onchange="renderApiProviderFields()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none">
-                                    <option value="portalpulsa">Server A — Header Key &amp; Secret (POST JSON)</option>
-                                    <option value="okeconnect">Server B — Member ID, PIN &amp; Password (GET Query)</option>
-                                </select>
-                            </div>
-                            <div id="api-fields-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-                            <div class="flex justify-end gap-2 pt-2">
-                                <button type="button" onclick="toggleApiSettingsPanel()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Tutup</button>
-                                <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm">Simpan Konfigurasi</button>
-                            </div>
-                        </form>
-                    </div>
-
-                    <!-- Form Transaksi Produk Digital -->
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-                        <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2"><i data-lucide="zap" class="w-4 h-4 text-amber-500"></i> Transaksi Produk Digital</h3>
-                        <form onsubmit="submitDigitalOrder(event)" class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Tujuan / ID Pelanggan</label>
-                                <input type="text" id="dig-target" required placeholder="0812xxxxxxxx" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold outline-none focus:bg-white focus:border-indigo-500">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Produk Digital</label>
-                                <select id="dig-product" onchange="updateDigitalPricePreview()" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:bg-white focus:border-indigo-500"></select>
-                            </div>
-                            <button type="submit" class="py-2.5 px-5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-sm shadow-sm flex items-center justify-center gap-2 transition">
-                                <i data-lucide="send" class="w-4 h-4"></i> Proses Order Sekarang
-                            </button>
-                        </form>
-                        <div class="flex items-center justify-between bg-slate-50 rounded-xl px-4 py-3 border border-slate-200/70">
-                            <div>
-                                <div class="text-[11px] text-slate-500">Harga Modal</div>
-                                <div id="dig-modal-price" class="text-sm font-bold text-slate-800 tabular-nums">Rp 0</div>
-                            </div>
-                            <div class="text-right">
-                                <div class="text-[11px] text-slate-500">Harga Jual Kasir / Mitra</div>
-                                <div id="dig-sell-price" class="text-sm font-extrabold text-indigo-700 tabular-nums">Rp 0</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Daftar Harga & Riwayat -->
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-                        <div class="flex items-center justify-between mb-3">
-                            <h3 class="font-bold text-slate-900 text-sm">Riwayat Transaksi Digital</h3>
-                            <span id="dig-tx-count" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">0 transaksi</span>
-                        </div>
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-left text-xs">
-                                <thead class="bg-slate-50 text-slate-500 uppercase font-bold">
-                                    <tr>
-                                        <th class="px-3 py-2.5 rounded-l-lg">Waktu</th>
-                                        <th class="px-3 py-2.5">Produk</th>
-                                        <th class="px-3 py-2.5">Tujuan</th>
-                                        <th class="px-3 py-2.5">Status</th>
-                                        <th class="px-3 py-2.5 text-right rounded-r-lg">Harga Jual</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="dig-tx-list" class="divide-y divide-slate-100"></tbody>
-                            </table>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 4. PRODUK & STOK -->
-                <section id="page-products" class="page-section hidden space-y-4">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <p class="text-xs text-slate-500">Kelola produk fisik untuk cabang yang sedang aktif.</p>
-                        <button onclick="openModal('modal-add-product')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm inline-flex items-center gap-1.5 w-fit">
-                            <i data-lucide="plus" class="w-4 h-4"></i> Tambah Produk
-                        </button>
-                    </div>
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-left text-xs">
-                                <thead class="bg-slate-50 text-slate-500 uppercase font-bold">
-                                    <tr>
-                                        <th class="px-4 py-3">SKU</th>
-                                        <th class="px-4 py-3">Nama Produk</th>
-                                        <th class="px-4 py-3 text-right">Harga Modal</th>
-                                        <th class="px-4 py-3 text-right">Harga Jual</th>
-                                        <th class="px-4 py-3 text-center">Stok</th>
-                                        <th class="px-4 py-3 text-right">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="products-table-body" class="divide-y divide-slate-100"></tbody>
-                            </table>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 5. LAPORAN PENJUALAN -->
-                <section id="page-reports" class="page-section hidden space-y-4">
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-                        <h3 class="font-bold text-slate-900 text-sm mb-3">Riwayat Penjualan Kasir</h3>
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-left text-xs">
-                                <thead class="bg-slate-50 text-slate-500 uppercase font-bold">
-                                    <tr>
-                                        <th class="px-3 py-2.5 rounded-l-lg">No. Nota</th>
-                                        <th class="px-3 py-2.5">Waktu</th>
-                                        <th class="px-3 py-2.5">Kasir / Mitra</th>
-                                        <th class="px-3 py-2.5">Metode</th>
-                                        <th class="px-3 py-2.5 text-right rounded-r-lg">Total</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="reports-sales-body" class="divide-y divide-slate-100"></tbody>
-                            </table>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 6. MITRA & DOWNLINE (KHUSUS ADMIN) -->
-                <section id="page-downlines" class="page-section hidden space-y-4">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <p class="text-xs text-slate-500">Kelola agen, mitra, dan downline yang menggunakan aplikasi Anda.</p>
-                        <button onclick="openModal('modal-add-downline')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm inline-flex items-center gap-1.5 w-fit">
-                            <i data-lucide="user-plus" class="w-4 h-4"></i> Tambah Mitra
-                        </button>
-                    </div>
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-left text-xs">
-                                <thead class="bg-slate-50 text-slate-500 uppercase font-bold">
-                                    <tr>
-                                        <th class="px-4 py-3">Kode</th>
-                                        <th class="px-4 py-3">Nama Mitra</th>
-                                        <th class="px-4 py-3">WhatsApp</th>
-                                        <th class="px-4 py-3 text-right">Markup</th>
-                                        <th class="px-4 py-3 text-right">Saldo</th>
-                                        <th class="px-4 py-3 text-right">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="downlines-table-body" class="divide-y divide-slate-100"></tbody>
-                            </table>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 7. CABANG & PENGATURAN (KHUSUS ADMIN) -->
-                <section id="page-settings" class="page-section hidden space-y-4">
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
-                        <h3 class="font-bold text-slate-900 text-sm">Daftar Cabang Toko</h3>
-                        <form onsubmit="addBranch(event)" class="flex gap-2">
-                            <input type="text" id="new-branch-name" required placeholder="Nama cabang baru..." class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-indigo-500">
-                            <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl">Tambah</button>
-                        </form>
-                        <div id="branches-list" class="space-y-2"></div>
-                    </div>
-                </section>
-
-            </main>
+            <!-- Page Body -->
+            <main id="page-content" class="flex-1 p-4 lg:p-6 max-w-7xl w-full mx-auto"></main>
         </div>
     </div>
 
-    <!-- ==================== MODALS ==================== -->
-    <!-- Modal: Tambah Produk -->
-    <div id="modal-add-product" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md border border-slate-200 modal-animate overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-                <h3 class="font-bold text-slate-900 text-sm">Tambah Produk Toko</h3>
-                <button onclick="closeModal('modal-add-product')" class="p-1 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+    <!-- ==================== GLOBAL MODAL ==================== -->
+    <div id="modal-overlay" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[90] hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="modal-title" class="text-lg font-bold text-slate-900">Modal</h3>
+                <button onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
-            <form onsubmit="handleAddProduct(event)" class="p-5 space-y-3">
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">SKU</label>
-                        <input type="text" id="prod-sku" required placeholder="BRG-001" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Stok Awal</label>
-                        <input type="number" id="prod-stock" min="0" value="10" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs">
-                    </div>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Produk</label>
-                    <input type="text" id="prod-name" required placeholder="Contoh: Kabel Data Type-C" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs">
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Harga Modal (Rp)</label>
-                        <input type="number" id="prod-cost" min="0" required placeholder="10000" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Harga Jual (Rp)</label>
-                        <input type="number" id="prod-price" min="0" required placeholder="15000" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs">
-                    </div>
-                </div>
-                <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl">Simpan Produk</button>
-            </form>
+            <div id="modal-body"></div>
         </div>
     </div>
 
-    <!-- Modal: Tambah Mitra Manual (Admin) -->
-    <div id="modal-add-downline" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm border border-slate-200 modal-animate overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-                <h3 class="font-bold text-slate-900 text-sm">Tambah Mitra / Downline</h3>
-                <button onclick="closeModal('modal-add-downline')" class="p-1 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
-            </div>
-            <form onsubmit="handleAddDownline(event)" class="p-5 space-y-3">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Mitra</label>
-                    <input type="text" id="dl-name" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">No. WhatsApp</label>
-                    <input type="text" id="dl-phone" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs">
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Markup (Rp)</label>
-                        <input type="number" id="dl-markup" value="500" min="0" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Saldo Awal (Rp)</label>
-                        <input type="number" id="dl-balance" value="0" min="0" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs">
-                    </div>
-                </div>
-                <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl">Simpan Mitra</button>
-            </form>
-        </div>
-    </div>
-
-    <!-- Modal: Ajukan Topup Saldo (Mitra) -->
-    <div id="modal-request-topup" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm border border-slate-200 modal-animate overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-                <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2"><i data-lucide="wallet" class="w-4 h-4 text-emerald-600"></i> Ajukan Topup Saldo</h3>
-                <button onclick="closeModal('modal-request-topup')" class="p-1 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
-            </div>
-            <form onsubmit="submitTopupRequest(event)" class="p-5 space-y-3">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nominal Topup (Rp)</label>
-                    <input type="number" id="req-topup-amount" min="10000" step="1000" required placeholder="Contoh: 100000" class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm font-bold">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Metode Transfer</label>
-                    <select id="req-topup-method" class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm">
-                        <option value="Transfer Bank">Transfer Bank</option>
-                        <option value="QRIS">QRIS</option>
-                        <option value="E-Wallet (DANA/OVO)">E-Wallet (DANA/OVO)</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan (Opsional)</label>
-                    <input type="text" id="req-topup-note" placeholder="Nama pengirim / referensi" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm">
-                </div>
-                <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl">Kirim Permintaan ke Admin</button>
-            </form>
-        </div>
-    </div>
-
-    <!-- Modal: Notifikasi Admin -->
-    <div id="modal-admin-notif" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg border border-slate-200 modal-animate overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-                <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2"><i data-lucide="bell" class="w-4 h-4 text-indigo-600"></i> Notifikasi Admin</h3>
-                <button onclick="closeModal('modal-admin-notif')" class="p-1 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
-            </div>
-            <div id="admin-notif-list" class="p-4 space-y-2.5 max-h-[60vh] overflow-y-auto"></div>
-        </div>
-    </div>
-
-    <!-- ==================== SCRIPT UTAMA ==================== -->
     <script>
-        const KEYS = {
-            BRANCHES: 'kp_v2_branches',
-            USERS: 'kp_v2_users',
-            PRODUCTS: 'kp_v2_products',
-            SALES: 'kp_v2_sales',
-            SHIFTS: 'kp_v2_shifts',
-            API_CONFIG: 'kp_v2_api_config',
-            DIGITAL_TX: 'kp_v2_digital_tx',
-            DOWNLINES: 'kp_v2_downlines',
-            NOTIFICATIONS: 'kp_v2_notifications',
-            CURRENT_USER: 'kp_v2_current_user'
-        };
-
-        const DEFAULT_BRANCHES = [
-            { id: 'b1', name: 'BUBBLECO CEMPAKA' },
-            { id: 'b2', name: 'BUBBLECO KELAPA7' },
-            { id: 'b3', name: 'SURGACELL SRIBASUKI' }
+        // ==================== 10 KATEGORI PRODUK DIGITAL ====================
+        const DIGITAL_CATEGORIES = [
+            { id: 'pulsa', name: 'Pulsa Reguler', icon: 'smartphone' },
+            { id: 'data', name: 'Paket Data Internet', icon: 'globe' },
+            { id: 'sms_telp', name: 'Paket SMS & Telepon', icon: 'phone-call' },
+            { id: 'transfer', name: 'Pulsa Transfer', icon: 'arrow-left-right' },
+            { id: 'ewallet', name: 'E-Wallet (OVO, Gopay, DANA)', icon: 'wallet' },
+            { id: 'wifi', name: 'Voucher Wifi, dll', icon: 'wifi' },
+            { id: 'pln', name: 'Token PLN Prabayar', icon: 'zap' },
+            { id: 'game', name: 'Voucher Game Online', icon: 'gamepad-2' },
+            { id: 'aktivasi', name: 'Aktivasi Voucher Kosong', icon: 'credit-card' },
+            { id: 'ppob', name: 'Pasca Bayar / PPOB', icon: 'receipt' }
         ];
 
-        const DEFAULT_USERS = [
-            { id: 'u-admin', name: 'Admin Utama', username: 'admin', password: 'admin123', role: 'admin', branchId: 'b1' },
-            { id: 'u-kasir1', name: 'Kasir 1', username: 'kasir1', password: '123456', role: 'kasir', branchId: 'b1' }
+        const DEFAULT_DIGITAL_PRODUCTS = [
+            // Pulsa Reguler
+            { code: 'T5', cat: 'pulsa', name: 'Telkomsel 5.000', basePrice: 5300 },
+            { code: 'T10', cat: 'pulsa', name: 'Telkomsel 10.000', basePrice: 10200 },
+            { code: 'T20', cat: 'pulsa', name: 'Telkomsel 20.000', basePrice: 19900 },
+            { code: 'I5', cat: 'pulsa', name: 'Indosat 5.000', basePrice: 5400 },
+            { code: 'I10', cat: 'pulsa', name: 'Indosat 10.000', basePrice: 10300 },
+            { code: 'XL10', cat: 'pulsa', name: 'XL / Axis 10.000', basePrice: 10350 },
+            // Paket Data
+            { code: 'TD1', cat: 'data', name: 'Telkomsel Data 1GB 30 Hari', basePrice: 15000 },
+            { code: 'TD3', cat: 'data', name: 'Telkomsel Data 3GB 30 Hari', basePrice: 28000 },
+            { code: 'ID2', cat: 'data', name: 'Indosat Freedom 2GB 30 Hari', basePrice: 16500 },
+            { code: 'XLD5', cat: 'data', name: 'XL Xtra Combo 5GB', basePrice: 32000 },
+            // SMS & Telepon
+            { code: 'TT100', cat: 'sms_telp', name: 'Telkomsel Nelp 100 Menit 7 Hr', basePrice: 11000 },
+            { code: 'ITUN', cat: 'sms_telp', name: 'Indosat Unlimited Nelp Sesama', basePrice: 14500 },
+            // Pulsa Transfer
+            { code: 'TTR10', cat: 'transfer', name: 'Transfer Pulsa Telkomsel 10K', basePrice: 9800 },
+            { code: 'ITR20', cat: 'transfer', name: 'Transfer Pulsa Indosat 20K', basePrice: 19200 },
+            // E-Wallet
+            { code: 'DANA20', cat: 'ewallet', name: 'DANA 20.000', basePrice: 20500 },
+            { code: 'DANA50', cat: 'ewallet', name: 'DANA 50.000', basePrice: 50500 },
+            { code: 'OVO25', cat: 'ewallet', name: 'OVO 25.000', basePrice: 25600 },
+            { code: 'GP20', cat: 'ewallet', name: 'GoPay Customer 20.000', basePrice: 20700 },
+            { code: 'SP50', cat: 'ewallet', name: 'ShopeePay 50.000', basePrice: 50500 },
+            // Voucher Wifi
+            { code: 'WIFI1', cat: 'wifi', name: 'Voucher Wifi.id 1 Hari', basePrice: 5000 },
+            { code: 'WIFI7', cat: 'wifi', name: 'Voucher Wifi.id 7 Hari', basePrice: 20000 },
+            // Token PLN
+            { code: 'PLN20', cat: 'pln', name: 'Token PLN 20.000', basePrice: 20200 },
+            { code: 'PLN50', cat: 'pln', name: 'Token PLN 50.000', basePrice: 50200 },
+            { code: 'PLN100', cat: 'pln', name: 'Token PLN 100.000', basePrice: 100200 },
+            // Voucher Game
+            { code: 'ML86', cat: 'game', name: 'Mobile Legends 86 Diamonds', basePrice: 21500 },
+            { code: 'FF140', cat: 'game', name: 'Free Fire 140 Diamonds', basePrice: 19800 },
+            { code: 'PUBG60', cat: 'game', name: 'PUBG Mobile 60 UC', basePrice: 14500 },
+            // Aktivasi Voucher Kosong
+            { code: 'AVK_T', cat: 'aktivasi', name: 'Aktivasi Voucher Kosong Tsel', basePrice: 12000 },
+            { code: 'AVK_I', cat: 'aktivasi', name: 'Aktivasi Voucher Kosong Isat', basePrice: 11500 },
+            // Pasca Bayar / PPOB
+            { code: 'BYR_PLN', cat: 'ppob', name: 'Bayar Tagihan Listrik PLN', basePrice: 2500 },
+            { code: 'BYR_BPJS', cat: 'ppob', name: 'Bayar Iuran BPJS Kesehatan', basePrice: 2500 },
+            { code: 'BYR_PDAM', cat: 'ppob', name: 'Bayar Tagihan PDAM', basePrice: 2500 }
         ];
 
-        const DEFAULT_PRODUCTS = [
-            { id: 'p1', branchId: 'b1', sku: 'KBL-01', name: 'Kabel Data Type-C Fast', cost: 12000, price: 25000, stock: 25 },
-            { id: 'p2', branchId: 'b1', sku: 'CHR-01', name: 'Charger Adapter 20W', cost: 35000, price: 55000, stock: 14 },
-            { id: 'p3', branchId: 'b1', sku: 'TG-01', name: 'Tempered Glass Full', cost: 5000, price: 15000, stock: 40 }
-        ];
+        // ==================== DEFAULT DATABASE ====================
+        const DB_KEY = 'kasirpro_v4_db';
+        function getDefaultDB() {
+            return {
+                users: [
+                    { id: 'u_admin', name: 'Super Admin', username: 'admin', password: '123', role: 'admin', phone: '081200000001', balance: 0, ownerId: null, branchId: 'ALL' },
+                    { id: 'u_vivi', name: 'Mitra', username: 'mitra', password: '123', role: 'mitra', phone: '081200000002', balance: 150000, ownerId: null, branchId: 'ALL' },
+                    { id: 'u_kasir1', name: 'Kasir Cempaka', username: 'kasir1', password: '123', role: 'kasir', phone: '081200000003', balance: 0, ownerId: 'u_vivi', branchId: 'b_cempaka' }
+                ],
+                branches: [
+                    { id: 'b_pusat', name: 'Cabang Pusat', address: 'Jl. Utama No. 1', ownerId: 'u_admin' },
+                    { id: 'b_cempaka', name: 'BUBBLECO CEMPAKA', address: 'Jl. Cempaka No. 12', ownerId: 'u_vivi' }
+                ],
+                products: [
+                    { id: 'p1', name: 'Kopi Susu Aren', category: 'Minuman', price: 18000, ownerId: 'u_admin', stockByBranch: { b_pusat: 50, b_cempaka: 30 } },
+                    { id: 'p2', name: 'Roti Bakar Coklat', category: 'Makanan', price: 15000, ownerId: 'u_admin', stockByBranch: { b_pusat: 25, b_cempaka: 20 } },
+                    { id: 'p3', name: 'Bubble Tea Boba', category: 'Minuman', price: 20000, ownerId: 'u_vivi', stockByBranch: { b_cempaka: 40 } }
+                ],
+                // Pengaturan API & Markup Global (Khusus Super Admin)
+                apiConfig: {
+                    provider: 'server_a', // server_a (Header JSON) | server_b (Query URL)
+                    userId: '',
+                    apiKey: '',
+                    apiSecret: '',
+                    pin: '',
+                    password: '',
+                    proxyUrl: 'https://arasseo.my.id/portalpulsa-proxy.php',
+                    globalMarkup: 500, // Markup global Super Admin dari harga asli server
+                    lastLiveBalance: 0
+                },
+                // Override markup per produk oleh Super Admin: { [code]: number }
+                superAdminProductMarkup: {},
+                // Harga jual produk digital yang diatur oleh masing-masing Admin Mitra: { [mitraId]: { [code]: sellPrice } }
+                mitraDigitalPrices: {},
+                transactions: [],
+                digitalTransactions: [],
+                notifications: [],
+                shifts: []
+            };
+        }
 
-        const DIGITAL_PRODUCTS = [
-            { code: 'S5', name: 'Telkomsel 5.000', cost: 5300, price: 7000 },
-            { code: 'S10', name: 'Telkomsel 10.000', cost: 10200, price: 12000 },
-            { code: 'I10', name: 'Indosat 10.000', cost: 10150, price: 12000 },
-            { code: 'X10', name: 'XL 10.000', cost: 10150, price: 12000 },
-            { code: 'PLN20', name: 'Token PLN 20.000', cost: 20100, price: 22000 },
-            { code: 'PLN50', name: 'Token PLN 50.000', cost: 50100, price: 52000 }
-        ];
+        function loadDB() {
+            try {
+                const raw = localStorage.getItem(DB_KEY);
+                if (!raw) return getDefaultDB();
+                const parsed = JSON.parse(raw);
+                const def = getDefaultDB();
+                return {
+                    ...def,
+                    ...parsed,
+                    apiConfig: { ...def.apiConfig, ...(parsed.apiConfig || {}) },
+                    superAdminProductMarkup: parsed.superAdminProductMarkup || {},
+                    mitraDigitalPrices: parsed.mitraDigitalPrices || {}
+                };
+            } catch (e) {
+                return getDefaultDB();
+            }
+        }
 
-        const DEFAULT_API_CONFIG = {
-            provider: 'portalpulsa',
-            ppUserId: '',
-            ppKey: '',
-            ppSecret: '',
-            ppProxyUrl: 'https://arasseo.my.id/portalpulsa-proxy.php',
-            okcMemberId: '',
-            okcPin: '',
-            okcPassword: '',
-            okcProxyUrl: 'https://arasseo.my.id/okeconnect-proxy.php',
-            balance: 0
-        };
+        let db = loadDB();
+        function saveDB() {
+            try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
+        }
 
-        let branches = [];
-        let users = [];
-        let products = [];
-        let sales = [];
-        let shifts = [];
-        let apiConfig = { ...DEFAULT_API_CONFIG };
-        let digitalTransactions = [];
-        let downlines = [];
-        let adminNotifications = [];
+        // ==================== STATE ====================
         let currentUser = null;
-        let activeBranchId = 'b1';
+        let currentPage = 'pos';
+        let selectedBranchId = 'ALL';
         let cart = [];
-        let posActiveTab = 'retail';
+        let posTab = 'fisik'; // 'fisik' | 'digital'
+        let selectedDigitalCat = 'pulsa';
+        let selectedDigitalCode = 'T5';
+        let digitalSearchQuery = '';
+        let catalogTab = 'digital'; // 'digital' | 'fisik'
+        let catalogSearchQuery = '';
+        let revealedPasswords = {}; // { [userId]: boolean }
 
-        // ==================== HELPER ====================
-        function rupiah(n) {
-            return 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
-        }
-        function formatDateTime(iso) {
-            if (!iso) return '-';
-            return new Date(iso).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-        }
-        function showToast(msg, type = 'success') {
-            const box = document.getElementById('toast-container');
-            if (!box) return;
-            const colors = type === 'error' ? 'bg-rose-600 text-white' : (type === 'info' ? 'bg-slate-800 text-white' : 'bg-emerald-600 text-white');
-            const el = document.createElement('div');
-            el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 transition-all ${colors}`;
+        // ==================== HELPERS ====================
+        const rp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+        const uid = (p) => p + '_' + Math.random().toString(36).slice(2, 9);
+
+        function toast(msg, type = 'success') {
+            const el = document.getElementById('toast');
             el.textContent = msg;
-            box.appendChild(el);
-            setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 3200);
+            el.className = `fixed top-4 left-1/2 -translate-x-1/2 z-[100] px-5 py-3 rounded-2xl shadow-xl text-sm font-semibold text-white transition-all max-w-[92vw] text-center ${
+                type === 'error' ? 'bg-rose-600' : type === 'info' ? 'bg-indigo-600' : 'bg-emerald-600'
+            }`;
+            el.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
         }
-        function openModal(id) { document.getElementById(id)?.classList.remove('hidden'); lucide.createIcons(); }
-        function closeModal(id) { document.getElementById(id)?.classList.add('hidden'); }
-        function toggleSidebar(open) {
-            document.getElementById('sidebar')?.classList.toggle('-translate-x-full', !open);
-            document.getElementById('sidebar-overlay')?.classList.toggle('hidden', !open);
+
+        function openModal(title, html) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-body').innerHTML = html;
+            const ov = document.getElementById('modal-overlay');
+            ov.classList.remove('hidden');
+            ov.classList.add('flex');
+            lucide.createIcons();
         }
+        function closeModal() {
+            const ov = document.getElementById('modal-overlay');
+            ov.classList.add('hidden');
+            ov.classList.remove('flex');
+        }
+
+        function getOwnerMitraId(user = currentUser) {
+            if (!user) return null;
+            if (user.role === 'mitra') return user.id;
+            if (user.role === 'kasir') return user.ownerId;
+            return null;
+        }
+
+        // Harga modal untuk Mitra (harga asli server + markup Super Admin)
+        function getSuperAdminPrice(code) {
+            const prod = DEFAULT_DIGITAL_PRODUCTS.find(p => p.code === code);
+            if (!prod) return 0;
+            const customMarkup = db.superAdminProductMarkup[code];
+            const markup = (customMarkup !== undefined && customMarkup !== null && customMarkup !== '')
+                ? Number(customMarkup)
+                : Number(db.apiConfig.globalMarkup || 0);
+            return prod.basePrice + markup;
+        }
+
+        // Harga jual ke pelanggan (diatur oleh Admin Mitra, atau default +500 dari harga modal mitra)
+        function getDigitalSellPrice(code, user = currentUser) {
+            const baseForMitra = getSuperAdminPrice(code);
+            const mitraId = getOwnerMitraId(user);
+            if (mitraId && db.mitraDigitalPrices[mitraId] && db.mitraDigitalPrices[mitraId][code] !== undefined) {
+                return Number(db.mitraDigitalPrices[mitraId][code]);
+            }
+            return baseForMitra + 500;
+        }
+
+        function getVisibleBranches() {
+            if (!currentUser) return [];
+            if (currentUser.role === 'admin') return db.branches;
+            if (currentUser.role === 'mitra') return db.branches.filter(b => b.ownerId === currentUser.id);
+            return db.branches.filter(b => b.id === currentUser.branchId);
+        }
+
+        function getActiveBranchIdForStock() {
+            const branches = getVisibleBranches();
+            if (selectedBranchId !== 'ALL' && branches.some(b => b.id === selectedBranchId)) return selectedBranchId;
+            return branches[0] ? branches[0].id : null;
+        }
+
         function getBranchName(id) {
-            return branches.find(b => b.id === id)?.name || 'Cabang';
-        }
-        function getCurrentMitraDownline() {
-            if (currentUser?.role !== 'mitra') return null;
-            return downlines.find(d => d.id === currentUser.downlineId) || null;
+            if (id === 'ALL') return 'Semua Cabang';
+            const b = db.branches.find(x => x.id === id);
+            return b ? b.name : '-';
         }
 
-        // ==================== LOAD & SAVE ====================
-        function readJSON(key, fallback) {
-            try {
-                const raw = localStorage.getItem(key);
-                return raw ? JSON.parse(raw) : fallback;
-            } catch {
-                return fallback;
-            }
-        }
-        function loadData() {
-            branches = readJSON(KEYS.BRANCHES, DEFAULT_BRANCHES);
-            users = readJSON(KEYS.USERS, DEFAULT_USERS);
-            products = readJSON(KEYS.PRODUCTS, DEFAULT_PRODUCTS);
-            sales = readJSON(KEYS.SALES, []);
-            shifts = readJSON(KEYS.SHIFTS, []);
-            apiConfig = Object.assign({}, DEFAULT_API_CONFIG, readJSON(KEYS.API_CONFIG, {}));
-            digitalTransactions = readJSON(KEYS.DIGITAL_TX, []);
-            downlines = readJSON(KEYS.DOWNLINES, []);
-            adminNotifications = readJSON(KEYS.NOTIFICATIONS, []);
-            currentUser = readJSON(KEYS.CURRENT_USER, null);
-            activeBranchId = currentUser?.branchId || branches[0]?.id || 'b1';
-        }
-        function saveData() {
-            try {
-                localStorage.setItem(KEYS.BRANCHES, JSON.stringify(branches));
-                localStorage.setItem(KEYS.USERS, JSON.stringify(users));
-                localStorage.setItem(KEYS.PRODUCTS, JSON.stringify(products));
-                localStorage.setItem(KEYS.SALES, JSON.stringify(sales));
-                localStorage.setItem(KEYS.SHIFTS, JSON.stringify(shifts));
-                localStorage.setItem(KEYS.API_CONFIG, JSON.stringify(apiConfig));
-                localStorage.setItem(KEYS.DIGITAL_TX, JSON.stringify(digitalTransactions));
-                localStorage.setItem(KEYS.DOWNLINES, JSON.stringify(downlines));
-                localStorage.setItem(KEYS.NOTIFICATIONS, JSON.stringify(adminNotifications));
-                localStorage.setItem(KEYS.CURRENT_USER, JSON.stringify(currentUser));
-            } catch (err) {
-                console.error('Gagal menyimpan data lokal:', err);
-            }
+        // ==================== AUTH ====================
+        function switchAuthMode(mode) {
+            document.getElementById('login-box').classList.toggle('hidden', mode !== 'login');
+            document.getElementById('register-box').classList.toggle('hidden', mode !== 'register');
         }
 
-        // ==================== AUTH: LOGIN, DAFTAR, LOGOUT ====================
-        function toggleAuthMode(mode) {
-            document.getElementById('auth-login-box')?.classList.toggle('hidden', mode === 'register');
-            document.getElementById('auth-register-box')?.classList.toggle('hidden', mode !== 'register');
-            lucide.createIcons();
+        function checkLoginRoleHint() {
+            const uname = document.getElementById('login-username').value.trim().toLowerCase();
+            const found = db.users.find(u => u.username.toLowerCase() === uname);
+            document.getElementById('login-opening-cash-wrap').classList.toggle('hidden', !(found && found.role === 'kasir'));
         }
-        function toggleLoginOpeningCash() {
-            const uname = (document.getElementById('login-username')?.value || '').trim().toLowerCase();
-            const found = users.find(x => x.username.toLowerCase() === uname);
-            const showCash = found ? found.role === 'kasir' : false;
-            document.getElementById('login-opening-cash-wrap')?.classList.toggle('hidden', !showCash);
-            const btn = document.getElementById('login-submit-btn');
-            if (btn) btn.innerHTML = showCash ? `<i data-lucide="log-in" class="w-4 h-4"></i> Masuk &amp; Buka Shift Kasir` : `<i data-lucide="log-in" class="w-4 h-4"></i> Masuk ke Sistem`;
-            lucide.createIcons();
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value.trim().toLowerCase();
+            const password = document.getElementById('login-password').value;
+            const user = db.users.find(u => u.username.toLowerCase() === username && u.password === password);
+            if (!user) return toast('Username atau password salah!', 'error');
+
+            currentUser = user;
+            if (user.role === 'kasir') {
+                const opening = Number(document.getElementById('login-opening-cash').value || 0);
+                db.shifts.unshift({
+                    id: uid('sh'), userId: user.id, userName: user.name, branchId: user.branchId,
+                    openingCash: opening, startTime: new Date().toLocaleString('id-ID'), status: 'open'
+                });
+                saveDB();
+                selectedBranchId = user.branchId;
+            } else {
+                selectedBranchId = 'ALL';
+            }
+            enterApp();
         }
+
         function handleRegister(e) {
             e.preventDefault();
             const name = document.getElementById('reg-name').value.trim();
-            const phone = document.getElementById('reg-phone').value.trim();
             const username = document.getElementById('reg-username').value.trim().toLowerCase();
+            const phone = document.getElementById('reg-phone').value.trim();
             const password = document.getElementById('reg-password').value;
-            if (users.some(u => u.username.toLowerCase() === username)) {
-                return showToast('Username sudah terdaftar, silakan pilih username lain.', 'error');
+
+            if (db.users.some(u => u.username.toLowerCase() === username)) {
+                return toast('Username sudah digunakan, pilih yang lain!', 'error');
             }
-            const dlId = 'dl-' + Date.now();
-            downlines.unshift({
-                id: dlId, code: 'MTR-' + Date.now().toString().slice(-4),
-                name, phone, markup: 500, balance: 0, createdAt: new Date().toISOString()
-            });
+
             const newUser = {
-                id: 'u-' + Date.now(), name, username, password,
-                role: 'mitra', branchId: branches[0]?.id || 'b1', downlineId: dlId
+                id: uid('u'), name, username, password, phone,
+                role: 'mitra', balance: 0, ownerId: null, branchId: 'ALL'
             };
-            users.push(newUser);
-            adminNotifications.unshift({
-                id: 'ntf-' + Date.now(), type: 'REGISTER',
+            const newBranch = { id: uid('b'), name: 'Cabang ' + name, address: '-', ownerId: newUser.id };
+            db.users.push(newUser);
+            db.branches.push(newBranch);
+            db.notifications.unshift({
+                id: uid('ntf'), type: 'register', status: 'unread',
                 title: 'Pendaftaran Mitra Baru',
-                message: `${name} (@${username}) — WA: ${phone}`,
-                date: new Date().toISOString(), status: 'UNREAD', downlineId: dlId
+                message: `${name} (@${username}) baru saja mendaftar. WA: ${phone}`,
+                userId: newUser.id, userName: name, amount: 0,
+                time: new Date().toLocaleString('id-ID')
             });
+            saveDB();
+
             currentUser = newUser;
-            activeBranchId = newUser.branchId;
-            saveData();
-            e.target.reset();
-            initAppShell();
-            showToast(`Pendaftaran berhasil! Selamat datang, ${name}.`);
+            selectedBranchId = 'ALL';
+            toast('Pendaftaran berhasil! Selamat datang, ' + name);
+            enterApp();
         }
-        function handleLogin(e) {
-            e.preventDefault();
-            const u = document.getElementById('login-username').value.trim();
-            const p = document.getElementById('login-password').value;
-            const found = users.find(x => x.username === u && x.password === p);
-            if (!found) return showToast('Username atau password salah!', 'error');
-            currentUser = found;
-            activeBranchId = found.branchId || branches[0]?.id || 'b1';
-            if (found.role === 'kasir') {
-                const openCash = Number(document.getElementById('login-opening-cash')?.value) || 0;
-                shifts.unshift({ id: 'SHF-' + Date.now().toString().slice(-5), userId: found.id, openingCash: openCash, openedAt: new Date().toISOString(), status: 'OPEN' });
-            }
-            saveData();
-            initAppShell();
-            showToast(`Selamat datang, ${found.name}!`);
-        }
+
         function handleLogout() {
             currentUser = null;
-            saveData();
-            document.getElementById('app-shell').classList.add('hidden');
-            document.getElementById('login-screen').classList.remove('hidden');
-            toggleAuthMode('login');
-        }
-        function handleCloseShift() {
-            const active = shifts.find(s => s.userId === currentUser?.id && s.status === 'OPEN');
-            if (active) { active.status = 'CLOSED'; active.closedAt = new Date().toISOString(); saveData(); }
-            showToast('Shift kasir berhasil ditutup.', 'info');
-            handleLogout();
+            cart = [];
+            document.getElementById('app-view').classList.add('hidden');
+            document.getElementById('auth-view').classList.remove('hidden');
+            document.getElementById('login-password').value = '';
         }
 
-        // ==================== APP SHELL & NAVIGASI ====================
-        function initAppShell() {
-            if (!currentUser) return;
-            document.getElementById('login-screen').classList.add('hidden');
-            document.getElementById('app-shell').classList.remove('hidden');
+        function enterApp() {
+            document.getElementById('auth-view').classList.add('hidden');
+            document.getElementById('app-view').classList.remove('hidden');
 
+            document.getElementById('user-avatar').textContent = (currentUser.name || 'U')[0].toUpperCase();
+            document.getElementById('user-display-name').textContent = currentUser.name;
+            const roleLabel = currentUser.role === 'admin' ? 'SUPER ADMIN' : currentUser.role === 'mitra' ? 'ADMIN MITRA' : 'KASIR';
+            document.getElementById('user-display-role').textContent = roleLabel;
+
+            const bellWrap = document.getElementById('notif-bell-wrap');
+            bellWrap.classList.toggle('hidden', currentUser.role !== 'admin');
+
+            currentPage = 'pos';
+            renderBranchSelector();
+            renderSidebar();
+            renderNotifications();
+            renderPage();
+        }
+
+        function toggleSidebar(open) {
+            const sb = document.getElementById('sidebar');
+            const bd = document.getElementById('sidebar-backdrop');
+            if (open) { sb.classList.remove('-translate-x-full'); bd.classList.remove('hidden'); }
+            else { sb.classList.add('-translate-x-full'); bd.classList.add('hidden'); }
+        }
+
+        function renderBranchSelector() {
+            const sel = document.getElementById('branch-selector');
+            const branches = getVisibleBranches();
+            let html = '';
+            if (currentUser.role !== 'kasir') {
+                html += `<option value="ALL">Semua Cabang</option>`;
+            }
+            branches.forEach(b => {
+                html += `<option value="${b.id}" ${selectedBranchId === b.id ? 'selected' : ''}>${b.name}</option>`;
+            });
+            sel.innerHTML = html;
+        }
+
+        function onBranchChange(val) {
+            selectedBranchId = val;
+            renderPage();
+        }
+
+        function renderSidebar() {
+            const r = currentUser.role;
+            const items = [
+                { id: 'pos', label: 'Kasir (POS)', icon: 'shopping-cart', group: 'TRANSAKSI' },
+                { id: 'digital', label: 'Produk Digital (PPOB)', icon: 'zap', group: 'TRANSAKSI' },
+                { id: 'catalog', label: 'Katalog Harga', icon: 'tag', group: 'KATALOG & STOK' }
+            ];
+            if (r === 'admin' || r === 'mitra') {
+                items.push({ id: 'products', label: 'Produk & Stok', icon: 'package', group: 'KATALOG & STOK' });
+                items.push({ id: 'branches', label: 'Kelola Cabang', icon: 'building-2', group: 'MANAJEMEN' });
+                items.push({ id: 'users', label: r === 'admin' ? 'Mitra & Kasir' : 'Akun Kasir', icon: 'users', group: 'MANAJEMEN' });
+            }
+            items.push({ id: 'reports', label: 'Laporan Penjualan', icon: 'bar-chart-3', group: 'LAPORAN' });
+
+            let html = '';
+            let lastGroup = '';
+            items.forEach(it => {
+                if (it.group !== lastGroup) {
+                    html += `<div class="px-3 pt-4 pb-1 text-[10px] font-bold text-slate-400 tracking-wider">${it.group}</div>`;
+                    lastGroup = it.group;
+                }
+                const active = currentPage === it.id;
+                html += `
+                    <button onclick="navigate('${it.id}')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition ${
+                        active ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-50'
+                    }">
+                        <i data-lucide="${it.icon}" class="w-4 h-4 shrink-0"></i>
+                        <span class="truncate">${it.label}</span>
+                    </button>`;
+            });
+            document.getElementById('sidebar-nav').innerHTML = html;
+            lucide.createIcons();
+        }
+
+        function navigate(page) {
+            currentPage = page;
+            toggleSidebar(false);
+            renderSidebar();
+            renderPage();
+        }
+
+        // ==================== NOTIFICATIONS (SUPER ADMIN) ====================
+        function toggleNotifPanel(force) {
+            const p = document.getElementById('notif-panel');
+            if (force === false) return p.classList.add('hidden');
+            p.classList.toggle('hidden');
+        }
+
+        function renderNotifications() {
+            if (!currentUser || currentUser.role !== 'admin') return;
+            const list = db.notifications || [];
+            const unread = list.filter(n => n.status === 'unread' || n.status === 'pending').length;
+            const badge = document.getElementById('notif-badge');
+            badge.textContent = unread;
+            badge.classList.toggle('hidden', unread === 0);
+
+            const container = document.getElementById('notif-list');
+            if (!list.length) {
+                container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Belum ada notifikasi.</div>`;
+                return;
+            }
+            container.innerHTML = list.map(n => `
+                <div class="p-3.5 text-xs ${n.status === 'unread' || n.status === 'pending' ? 'bg-indigo-50/40' : 'bg-white'}">
+                    <div class="flex items-start justify-between gap-2 mb-1">
+                        <span class="font-bold text-slate-900">${n.title}</span>
+                        <span class="text-[10px] text-slate-400 shrink-0">${n.time}</span>
+                    </div>
+                    <p class="text-slate-600 mb-2">${n.message}</p>
+                    ${n.type === 'topup' && n.status === 'pending' ? `
+                        <div class="flex gap-2">
+                            <button onclick="approveTopup('${n.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700">Setujui</button>
+                            <button onclick="rejectTopup('${n.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 font-semibold hover:bg-rose-200">Tolak</button>
+                        </div>
+                    ` : n.status === 'approved' ? `<span class="text-[10px] font-bold text-emerald-600">✓ Disetujui</span>`
+                      : n.status === 'rejected' ? `<span class="text-[10px] font-bold text-rose-600">✕ Ditolak</span>` : ''}
+                </div>
+            `).join('');
+        }
+
+        function approveTopup(notifId) {
+            const n = db.notifications.find(x => x.id === notifId);
+            if (!n) return;
+            const u = db.users.find(x => x.id === n.userId);
+            if (u) u.balance = Number(u.balance || 0) + Number(n.amount || 0);
+            n.status = 'approved';
+            saveDB();
+            renderNotifications();
+            renderPage();
+            toast(`Topup ${rp(n.amount)} untuk ${n.userName} disetujui!`);
+        }
+
+        function rejectTopup(notifId) {
+            const n = db.notifications.find(x => x.id === notifId);
+            if (!n) return;
+            n.status = 'rejected';
+            saveDB();
+            renderNotifications();
+            toast('Permintaan topup ditolak.', 'info');
+        }
+
+        function openTopupModal() {
+            openModal('Topup Saldo Mitra', `
+                <form action="javascript:void(0);" onsubmit="submitTopup(event)" class="space-y-4">
+                    <p class="text-xs text-slate-500">Masukkan nominal topup. Permintaan akan dikirim langsung ke notifikasi Super Admin untuk disetujui.</p>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nominal Topup (Rp)</label>
+                        <input id="topup-amount" type="number" min="10000" step="1000" required value="50000"
+                            class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 outline-none text-sm font-bold">
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        ${[50000, 100000, 250000, 500000].map(a => `
+                            <button type="button" onclick="document.getElementById('topup-amount').value=${a}" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-xs font-semibold">${rp(a)}</button>
+                        `).join('')}
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm">Kirim Permintaan Topup</button>
+                </form>
+            `);
+        }
+
+        function submitTopup(e) {
+            e.preventDefault();
+            const amount = Number(document.getElementById('topup-amount').value || 0);
+            if (amount < 10000) return toast('Minimal topup Rp 10.000', 'error');
+            db.notifications.unshift({
+                id: uid('ntf'), type: 'topup', status: 'pending',
+                title: 'Permintaan Topup Saldo',
+                message: `${currentUser.name} (@${currentUser.username}) meminta topup ${rp(amount)}.`,
+                userId: currentUser.id, userName: currentUser.name, amount,
+                time: new Date().toLocaleString('id-ID')
+            });
+            saveDB();
+            closeModal();
+            toast('Permintaan topup terkirim ke Super Admin!');
+        }
+
+        // ==================== PAGE ROUTER ====================
+        function renderPage() {
+            const titles = {
+                pos: 'Kasir (POS)',
+                digital: 'Produk Digital (PPOB)',
+                catalog: 'Katalog Harga',
+                products: 'Produk & Manajemen Stok',
+                branches: 'Kelola Cabang',
+                users: currentUser.role === 'admin' ? 'Manajemen Mitra & Kasir' : 'Manajemen Akun Kasir',
+                reports: 'Laporan Penjualan'
+            };
+            document.getElementById('page-title').textContent = titles[currentPage] || 'KasirPro';
+
+            const content = document.getElementById('page-content');
+            if (currentPage === 'pos') content.innerHTML = renderPOS();
+            else if (currentPage === 'digital') content.innerHTML = renderDigitalPage();
+            else if (currentPage === 'catalog') content.innerHTML = renderCatalogPage();
+            else if (currentPage === 'products') content.innerHTML = renderProductsPage();
+            else if (currentPage === 'branches') content.innerHTML = renderBranchesPage();
+            else if (currentPage === 'users') content.innerHTML = renderUsersPage();
+            else if (currentPage === 'reports') content.innerHTML = renderReportsPage();
+            lucide.createIcons();
+        }
+
+        // ==================== PAGE: KASIR (POS) ====================
+        function getActiveBalanceInfo() {
+            if (currentUser.role === 'admin') {
+                return { label: 'Saldo Live Server API', value: db.apiConfig.lastLiveBalance || 0, canTopup: false };
+            }
+            const mitra = currentUser.role === 'mitra' ? currentUser : db.users.find(u => u.id === currentUser.ownerId);
+            return { label: 'Saldo Mitra', value: mitra ? (mitra.balance || 0) : 0, canTopup: currentUser.role === 'mitra' };
+        }
+
+        function renderPOS() {
+            const bal = getActiveBalanceInfo();
+            const branchId = getActiveBranchIdForStock();
+            const prods = db.products.filter(p => currentUser.role === 'admin' || p.ownerId === getOwnerMitraId() || p.ownerId === 'u_admin');
+
+            return `
+                <!-- Saldo Live Card -->
+                <div class="mb-5 bg-gradient-to-r from-indigo-600 to-violet-600 rounded-3xl p-5 text-white flex flex-wrap items-center justify-between gap-4 shadow-lg shadow-indigo-100">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center">
+                            <i data-lucide="wallet" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs text-indigo-100 font-medium">${bal.label}</div>
+                            <div class="text-2xl font-extrabold">${rp(bal.value)}</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        ${currentUser.role === 'admin' ? `
+                            <button onclick="checkLiveServerBalance()" class="px-4 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-semibold flex items-center gap-1.5">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Cek Saldo Live
+                            </button>` : ''}
+                        ${bal.canTopup ? `
+                            <button onclick="openTopupModal()" class="px-4 py-2 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-bold flex items-center gap-1.5">
+                                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Topup Saldo
+                            </button>` : ''}
+                    </div>
+                </div>
+
+                <!-- Switch Tab Produk Fisik / Digital -->
+                <div class="flex gap-2 mb-4">
+                    <button onclick="posTab='fisik'; renderPage();" class="px-4 py-2 rounded-xl text-xs font-bold transition ${posTab === 'fisik' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200'}">Produk Toko</button>
+                    <button onclick="posTab='digital'; renderPage();" class="px-4 py-2 rounded-xl text-xs font-bold transition ${posTab === 'digital' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200'}">Produk Digital (PPOB)</button>
+                </div>
+
+                ${posTab === 'digital' ? renderDigitalSelectorWidget() : `
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                    <!-- Grid Produk -->
+                    <div class="lg:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        ${prods.map(p => {
+                            const stok = (p.stockByBranch && p.stockByBranch[branchId]) || 0;
+                            return `
+                                <button onclick="addToCart('${p.id}')" class="bg-white rounded-2xl p-4 border border-slate-200 hover:border-indigo-400 hover:shadow-md transition text-left flex flex-col justify-between">
+                                    <div>
+                                        <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 mb-2">${p.category}</span>
+                                        <div class="font-bold text-slate-900 text-sm leading-snug mb-1">${p.name}</div>
+                                    </div>
+                                    <div class="mt-3 flex items-center justify-between">
+                                        <span class="text-indigo-600 font-extrabold text-sm">${rp(p.price)}</span>
+                                        <span class="text-[10px] font-semibold ${stok > 0 ? 'text-emerald-600' : 'text-rose-500'}">Stok: ${stok}</span>
+                                    </div>
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <!-- Keranjang -->
+                    <div class="bg-white rounded-3xl border border-slate-200 p-5 flex flex-col h-fit sticky top-20">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-bold text-slate-900 text-sm">Keranjang Belanja</h3>
+                            <button onclick="cart=[]; renderPage();" class="text-xs text-rose-500 font-semibold hover:underline">Kosongkan</button>
+                        </div>
+                        <div class="space-y-2.5 max-h-72 overflow-y-auto mb-4">
+                            ${cart.length ? cart.map(it => `
+                                <div class="flex items-center justify-between bg-slate-50 rounded-xl p-2.5 text-xs">
+                                    <div class="min-w-0 pr-2">
+                                        <div class="font-bold text-slate-800 truncate">${it.name}</div>
+                                        <div class="text-slate-500">${rp(it.price)}</div>
+                                    </div>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        <button onclick="updateCartQty('${it.id}', -1)" class="w-6 h-6 rounded-lg bg-white border border-slate-200 font-bold">-</button>
+                                        <span class="w-5 text-center font-bold">${it.qty}</span>
+                                        <button onclick="updateCartQty('${it.id}', 1)" class="w-6 h-6 rounded-lg bg-white border border-slate-200 font-bold">+</button>
+                                    </div>
+                                </div>
+                            `).join('') : `<div class="py-8 text-center text-xs text-slate-400">Belum ada produk dipilih.</div>`}
+                        </div>
+                        <div class="border-t border-slate-100 pt-3 mb-4 flex items-center justify-between font-extrabold text-slate-900">
+                            <span class="text-sm">Total</span>
+                            <span class="text-lg text-indigo-600">${rp(cart.reduce((s, x) => s + x.price * x.qty, 0))}</span>
+                        </div>
+                        <button onclick="checkoutCart()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-lg shadow-indigo-100">Bayar & Simpan Transaksi</button>
+                    </div>
+                </div>
+                `}
+            `;
+        }
+
+        function addToCart(prodId) {
+            const p = db.products.find(x => x.id === prodId);
+            if (!p) return;
+            const ex = cart.find(x => x.id === prodId);
+            if (ex) ex.qty++;
+            else cart.push({ id: p.id, name: p.name, price: p.price, qty: 1 });
+            renderPage();
+        }
+        function updateCartQty(id, delta) {
+            const it = cart.find(x => x.id === id);
+            if (!it) return;
+            it.qty += delta;
+            if (it.qty <= 0) cart = cart.filter(x => x.id !== id);
+            renderPage();
+        }
+        function checkoutCart() {
+            if (!cart.length) return toast('Keranjang masih kosong!', 'error');
+            const branchId = getActiveBranchIdForStock();
+            const total = cart.reduce((s, x) => s + x.price * x.qty, 0);
+            cart.forEach(it => {
+                const p = db.products.find(x => x.id === it.id);
+                if (p && branchId) {
+                    p.stockByBranch = p.stockByBranch || {};
+                    p.stockByBranch[branchId] = Math.max(0, Number(p.stockByBranch[branchId] || 0) - it.qty);
+                }
+            });
+            db.transactions.unshift({
+                id: uid('TRX'), time: new Date().toLocaleString('id-ID'),
+                branchId, userName: currentUser.name, ownerId: getOwnerMitraId() || 'u_admin',
+                items: cart.map(x => `${x.name} x${x.qty}`).join(', '), total
+            });
+            cart = [];
+            saveDB();
+            toast(`Transaksi ${rp(total)} berhasil disimpan!`);
+            renderPage();
+        }
+
+        // ==================== PAGE: PRODUK DIGITAL (PPOB) ====================
+        function renderDigitalPage() {
+            const bal = getActiveBalanceInfo();
+            const cfg = db.apiConfig;
+            return `
+                <div class="mb-5 bg-gradient-to-r from-indigo-600 to-violet-600 rounded-3xl p-5 text-white flex flex-wrap items-center justify-between gap-4 shadow-lg shadow-indigo-100">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center"><i data-lucide="zap" class="w-6 h-6"></i></div>
+                        <div>
+                            <div class="text-xs text-indigo-100">${bal.label}</div>
+                            <div class="text-2xl font-extrabold">${rp(bal.value)}</div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        ${currentUser.role === 'admin' ? `
+                            <button onclick="checkLiveServerBalance()" class="px-4 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-semibold flex items-center gap-1.5">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Cek Saldo Live
+                            </button>
+                            <button onclick="openApiConfigModal()" class="px-4 py-2 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-bold flex items-center gap-1.5">
+                                <i data-lucide="settings" class="w-3.5 h-3.5"></i> Pengaturan API & Markup
+                            </button>` : ''}
+                        ${bal.canTopup ? `
+                            <button onclick="openTopupModal()" class="px-4 py-2 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-bold flex items-center gap-1.5">
+                                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Topup Saldo
+                            </button>` : ''}
+                    </div>
+                </div>
+
+                ${currentUser.role === 'admin' ? `
+                    <div class="mb-5 bg-indigo-50 border border-indigo-100 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div>
+                            <span class="font-bold text-indigo-900">Markup Global Super Admin saat ini:</span>
+                            <span class="ml-1.5 font-extrabold text-indigo-700">${rp(cfg.globalMarkup || 0)}</span>
+                            <span class="text-indigo-500 ml-1">(ditambahkan otomatis ke harga asli server)</span>
+                        </div>
+                        <button onclick="openApiConfigModal()" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold">Ubah Markup / API</button>
+                    </div>
+                ` : ''}
+
+                ${renderDigitalSelectorWidget()}
+
+                <div class="mt-6 bg-white rounded-3xl border border-slate-200 p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-bold text-slate-900 text-sm">Riwayat Transaksi Digital</h3>
+                        <span class="text-xs bg-slate-100 px-2.5 py-1 rounded-full font-semibold text-slate-600">${db.digitalTransactions.length} transaksi</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-slate-50 text-slate-500 uppercase">
+                                <tr>
+                                    <th class="p-3">Ref / Waktu</th>
+                                    <th class="p-3">Produk</th>
+                                    <th class="p-3">Tujuan</th>
+                                    <th class="p-3">Harga Jual</th>
+                                    <th class="p-3">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${db.digitalTransactions.length ? db.digitalTransactions.map(t => `
+                                    <tr>
+                                        <td class="p-3"><div class="font-bold">${t.ref}</div><div class="text-slate-400">${t.time}</div></td>
+                                        <td class="p-3 font-semibold">${t.productName}</td>
+                                        <td class="p-3 font-mono">${t.target}</td>
+                                        <td class="p-3 font-bold text-indigo-600">${rp(t.sellPrice)}</td>
+                                        <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">${t.status}</span></td>
+                                    </tr>
+                                `).join('') : `<tr><td colspan="5" class="p-6 text-center text-slate-400">Belum ada transaksi produk digital.</td></tr>`}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderDigitalSelectorWidget() {
+            const q = digitalSearchQuery.toLowerCase();
+            const filtered = DEFAULT_DIGITAL_PRODUCTS.filter(p => {
+                const matchCat = q ? true : p.cat === selectedDigitalCat;
+                const matchQ = !q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q);
+                return matchCat && matchQ;
+            });
+            const selProd = DEFAULT_DIGITAL_PRODUCTS.find(p => p.code === selectedDigitalCode) || filtered[0] || DEFAULT_DIGITAL_PRODUCTS[0];
+            const modalPrice = currentUser.role === 'admin' ? selProd.basePrice : getSuperAdminPrice(selProd.code);
+            const sellPrice = getDigitalSellPrice(selProd.code);
+
+            return `
+                <div class="bg-white rounded-3xl border border-slate-200 p-5">
+                    <h3 class="font-bold text-slate-900 text-sm mb-4">Pilih Kategori Produk Digital</h3>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 mb-4">
+                        ${DIGITAL_CATEGORIES.map(c => `
+                            <button onclick="selectedDigitalCat='${c.id}'; digitalSearchQuery=''; renderPage();"
+                                class="flex items-center gap-2 p-2.5 rounded-xl border text-left text-xs font-semibold transition ${
+                                    selectedDigitalCat === c.id && !digitalSearchQuery ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                                }">
+                                <i data-lucide="${c.icon}" class="w-4 h-4 shrink-0"></i>
+                                <span class="truncate">${c.name}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Nomor Tujuan / ID Pelanggan</label>
+                            <input id="dig-target" type="text" placeholder="Contoh: 0812xxxxxxxx / ID Meter PLN"
+                                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none text-sm font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Cari Cepat Produk / Kode</label>
+                            <input type="text" value="${digitalSearchQuery}" oninput="digitalSearchQuery=this.value; renderPage();" placeholder="Cari pulsa, dana, pln, ml..."
+                                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none text-sm">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 mb-5 max-h-60 overflow-y-auto pr-1">
+                        ${filtered.map(p => {
+                            const sp = getDigitalSellPrice(p.code);
+                            const active = selProd.code === p.code;
+                            return `
+                                <button onclick="selectedDigitalCode='${p.code}'; renderPage();"
+                                    class="p-3 rounded-xl border text-left transition ${active ? 'border-indigo-600 bg-indigo-50 ring-2 ring-indigo-100' : 'border-slate-200 hover:border-indigo-300'}">
+                                    <div class="text-[10px] font-bold text-slate-400">${p.code}</div>
+                                    <div class="text-xs font-bold text-slate-900 leading-snug my-1">${p.name}</div>
+                                    <div class="text-xs font-extrabold text-indigo-600">${rp(sp)}</div>
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <div class="bg-slate-50 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex gap-6 text-xs">
+                            <div>
+                                <div class="text-slate-400">${currentUser.role === 'admin' ? 'Harga Asli Server' : 'Harga Modal'}</div>
+                                <div class="font-bold text-slate-800">${rp(modalPrice)}</div>
+                            </div>
+                            <div>
+                                <div class="text-slate-400">Harga Jual</div>
+                                <div class="font-extrabold text-indigo-600 text-sm">${rp(sellPrice)}</div>
+                            </div>
+                        </div>
+                        <button onclick="processDigitalOrder('${selProd.code}')" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md shadow-indigo-100 flex items-center gap-2">
+                            <i data-lucide="send" class="w-4 h-4"></i> Proses Order Sekarang
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function processDigitalOrder(code) {
+            const target = (document.getElementById('dig-target')?.value || '').trim();
+            if (!target) return toast('Masukkan nomor tujuan / ID pelanggan terlebih dahulu!', 'error');
+            const prod = DEFAULT_DIGITAL_PRODUCTS.find(p => p.code === code);
+            if (!prod) return;
+
+            const sellPrice = getDigitalSellPrice(code);
+            if (currentUser.role !== 'admin') {
+                const mitra = currentUser.role === 'mitra' ? currentUser : db.users.find(u => u.id === currentUser.ownerId);
+                if (!mitra || Number(mitra.balance || 0) < getSuperAdminPrice(code)) {
+                    return toast('Saldo mitra tidak mencukupi! Silakan Topup Saldo.', 'error');
+                }
+                mitra.balance = Number(mitra.balance) - getSuperAdminPrice(code);
+            }
+
+            db.digitalTransactions.unshift({
+                ref: 'DIG-' + Date.now().toString().slice(-6),
+                time: new Date().toLocaleString('id-ID'),
+                code: prod.code, productName: prod.name, target, sellPrice, status: 'DIPROSES'
+            });
+            saveDB();
+            toast(`Order ${prod.name} ke ${target} dikirim!`);
+            renderPage();
+        }
+
+        function openApiConfigModal() {
+            const c = db.apiConfig;
+            openModal('Pengaturan Server API & Markup Global', `
+                <form action="javascript:void(0);" onsubmit="saveApiConfig(event)" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Format Provider API</label>
+                        <select id="api-provider" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm">
+                            <option value="server_a" ${c.provider === 'server_a' ? 'selected' : ''}>Server A (Header JSON: User ID, Key, Secret)</option>
+                            <option value="server_b" ${c.provider === 'server_b' ? 'selected' : ''}>Server B (Query URL: Member ID, PIN, Password)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">User ID / Member ID</label>
+                        <input id="api-userid" type="text" value="${c.userId || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">API Key (Server A)</label>
+                        <input id="api-key" type="text" value="${c.apiKey || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">API Secret (Server A)</label>
+                        <input id="api-secret" type="text" value="${c.apiSecret || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">URL Proxy Backend (HTTPS)</label>
+                        <input id="api-proxy" type="url" value="${c.proxyUrl || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div class="pt-2 border-t border-slate-100">
+                        <label class="block text-xs font-bold text-indigo-700 mb-1">Markup Global dari Harga Asli Server (Rp)</label>
+                        <input id="api-markup" type="number" min="0" value="${c.globalMarkup || 0}" class="w-full px-3 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50/40 text-sm font-bold">
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm">Simpan Pengaturan</button>
+                </form>
+            `);
+        }
+
+        function saveApiConfig(e) {
+            e.preventDefault();
+            db.apiConfig.provider = document.getElementById('api-provider').value;
+            db.apiConfig.userId = document.getElementById('api-userid').value.trim();
+            db.apiConfig.apiKey = document.getElementById('api-key').value.trim();
+            db.apiConfig.apiSecret = document.getElementById('api-secret').value.trim();
+            db.apiConfig.proxyUrl = document.getElementById('api-proxy').value.trim();
+            db.apiConfig.globalMarkup = Number(document.getElementById('api-markup').value || 0);
+            saveDB();
+            closeModal();
+            toast('Pengaturan API & Markup Global tersimpan!');
+            renderPage();
+        }
+
+        async function checkLiveServerBalance() {
+            const c = db.apiConfig;
+            if (!c.proxyUrl || !c.userId || !c.apiKey) {
+                return toast('Lengkapi User ID, API Key, dan URL Proxy di Pengaturan API.', 'error');
+            }
+            toast('Mengecek saldo ke server API...', 'info');
+            try {
+                const res = await fetch(`${c.proxyUrl}?action=balance&userId=${encodeURIComponent(c.userId)}&key=${encodeURIComponent(c.apiKey)}&secret=${encodeURIComponent(c.apiSecret)}`);
+                const text = await res.text();
+                try {
+                    const json = JSON.parse(text);
+                    if (json.balance !== undefined) {
+                        db.apiConfig.lastLiveBalance = Number(json.balance);
+                        saveDB();
+                        renderPage();
+                        return toast(`Saldo Live: ${rp(json.balance)}`);
+                    }
+                    toast(json.message || 'Respons diterima dari server.', 'info');
+                } catch {
+                    toast('Respons server: ' + text.slice(0, 60), 'info');
+                }
+            } catch (err) {
+                toast('Gagal terhubung ke proxy server. Pastikan URL HTTPS & CORS aktif.', 'error');
+            }
+        }
+
+        // ==================== PAGE: KATALOG HARGA (SEMUA LEVEL AKUN) ====================
+        function renderCatalogPage() {
+            const q = catalogSearchQuery.toLowerCase();
             const isAdmin = currentUser.role === 'admin';
             const isMitra = currentUser.role === 'mitra';
 
-            document.getElementById('sidebar-user-name').textContent = currentUser.name;
-            document.getElementById('sidebar-user-role').textContent = currentUser.role.toUpperCase();
-            document.getElementById('sidebar-user-avatar').textContent = (currentUser.name || 'A')[0].toUpperCase();
+            const digList = DEFAULT_DIGITAL_PRODUCTS.filter(p => !q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q));
+            const physList = db.products.filter(p => (isAdmin || p.ownerId === getOwnerMitraId() || p.ownerId === 'u_admin') && (!q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q)));
 
-            document.getElementById('btn-admin-notif').classList.toggle('hidden', !isAdmin);
-            document.getElementById('btn-mitra-topup').classList.toggle('hidden', !isMitra);
-            document.getElementById('pos-btn-topup').classList.toggle('hidden', !isMitra);
-            document.getElementById('btn-toggle-api-settings').classList.toggle('hidden', !isAdmin);
-            document.getElementById('nav-group-dashboard').classList.toggle('hidden', !isAdmin);
-            document.getElementById('nav-group-settings').classList.toggle('hidden', !isAdmin);
-            document.getElementById('nav-group-inventory').classList.toggle('hidden', isMitra);
-            document.getElementById('btn-close-shift-sidebar').classList.toggle('hidden', isAdmin || isMitra);
+            return `
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <div class="flex gap-2">
+                        <button onclick="catalogTab='digital'; renderPage();" class="px-4 py-2 rounded-xl text-xs font-bold ${catalogTab === 'digital' ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-600'}">Produk Digital (PPOB)</button>
+                        <button onclick="catalogTab='fisik'; renderPage();" class="px-4 py-2 rounded-xl text-xs font-bold ${catalogTab === 'fisik' ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-600'}">Produk Fisik Toko</button>
+                    </div>
+                    <input type="text" value="${catalogSearchQuery}" oninput="catalogSearchQuery=this.value; renderPage();" placeholder="Cari produk atau kode..."
+                        class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs w-full sm:w-64 outline-none focus:border-indigo-500">
+                </div>
 
-            const bSel = document.getElementById('global-branch-select');
-            bSel.innerHTML = branches.map(b => `<option value="${b.id}" ${b.id === activeBranchId ? 'selected' : ''}>${b.name}</option>`).join('');
-            bSel.disabled = !isAdmin;
+                ${catalogTab === 'digital' ? `
+                <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-slate-50 text-slate-500 uppercase">
+                                <tr>
+                                    <th class="p-3">Kode / Produk</th>
+                                    ${isAdmin ? `<th class="p-3">Harga Asli</th><th class="p-3">Markup</th><th class="p-3">Harga Mitra</th>` : `<th class="p-3">Harga Modal</th><th class="p-3">Harga Jual</th>`}
+                                    ${(isAdmin || isMitra) ? `<th class="p-3 text-right">Aksi</th>` : ''}
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${digList.map(p => {
+                                    const modalMitra = getSuperAdminPrice(p.code);
+                                    const markup = modalMitra - p.basePrice;
+                                    const sellPrice = getDigitalSellPrice(p.code);
+                                    return `
+                                    <tr>
+                                        <td class="p-3">
+                                            <div class="font-bold text-slate-900">${p.name}</div>
+                                            <div class="text-[10px] text-slate-400 font-mono">${p.code}</div>
+                                        </td>
+                                        ${isAdmin ? `
+                                            <td class="p-3 text-slate-600">${rp(p.basePrice)}</td>
+                                            <td class="p-3 font-semibold text-emerald-600">+${rp(markup)}</td>
+                                            <td class="p-3 font-extrabold text-indigo-600">${rp(modalMitra)}</td>
+                                            <td class="p-3 text-right">
+                                                <button onclick="openEditSuperMarkup('${p.code}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-semibold hover:bg-indigo-100">Atur Markup</button>
+                                            </td>
+                                        ` : `
+                                            <td class="p-3 text-slate-600">${rp(modalMitra)}</td>
+                                            <td class="p-3 font-extrabold text-indigo-600">${rp(sellPrice)}</td>
+                                            ${isMitra ? `<td class="p-3 text-right">
+                                                <button onclick="openEditMitraPrice('${p.code}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-semibold hover:bg-indigo-100">Atur Harga</button>
+                                            </td>` : ''}
+                                        `}
+                                    </tr>`;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                ` : `
+                <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-slate-50 text-slate-500 uppercase">
+                                <tr>
+                                    <th class="p-3">Nama Produk</th>
+                                    <th class="p-3">Kategori</th>
+                                    <th class="p-3">Harga Jual</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${physList.map(p => `
+                                    <tr>
+                                        <td class="p-3 font-bold text-slate-900">${p.name}</td>
+                                        <td class="p-3 text-slate-500">${p.category}</td>
+                                        <td class="p-3 font-extrabold text-indigo-600">${rp(p.price)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                `}
+            `;
+        }
 
-            renderAll();
-            switchPage(isAdmin ? 'dashboard' : 'pos');
-        }
-        function switchPage(page) {
-            document.querySelectorAll('.page-section').forEach(el => el.classList.add('hidden'));
-            document.getElementById('page-' + page)?.classList.remove('hidden');
-            document.querySelectorAll('.nav-btn').forEach(btn => {
-                const active = btn.dataset.page === page;
-                btn.className = active
-                    ? 'nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold bg-indigo-50 text-indigo-700 transition'
-                    : 'nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-semibold text-slate-600 hover:bg-slate-100 transition';
-            });
-            const titles = { dashboard: 'Dashboard', pos: 'Kasir (POS)', digital: 'Produk Digital (PPOB)', products: 'Produk & Stok', reports: 'Laporan Penjualan', downlines: 'Mitra & Downline', settings: 'Cabang & Pengaturan' };
-            document.getElementById('page-title').textContent = titles[page] || 'KasirPro';
-            toggleSidebar(false);
-            lucide.createIcons();
-        }
-        function changeActiveBranch(id) {
-            activeBranchId = id;
-            renderAll();
-        }
-
-        // ==================== RENDER SEMUA HALAMAN ====================
-        function renderAll() {
-            renderDashboard();
-            renderPos();
-            renderDigitalPage();
-            renderProducts();
-            renderReports();
-            renderDownlines();
-            renderSettings();
-            renderAdminNotifBadge();
-            lucide.createIcons();
-        }
-        function renderDashboard() {
-            const today = new Date().toISOString().slice(0, 10);
-            const todayTotal = sales.filter(s => (s.date || '').slice(0, 10) === today).reduce((a, b) => a + (b.total || 0), 0);
-            document.getElementById('dash-today-sales').textContent = rupiah(todayTotal);
-            document.getElementById('dash-api-balance').textContent = rupiah(apiConfig.balance);
-            document.getElementById('dash-product-count').textContent = products.length;
-            document.getElementById('dash-mitra-count').textContent = downlines.length;
-
-            document.getElementById('dash-recent-sales').innerHTML = sales.slice(0, 8).map(s => `
-                <tr>
-                    <td class="px-3 py-2.5 text-slate-500">${formatDateTime(s.date)}</td>
-                    <td class="px-3 py-2.5 font-semibold text-slate-800">${s.cashierName}</td>
-                    <td class="px-3 py-2.5 text-slate-600">${s.branchName}</td>
-                    <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-bold">${s.method}</span></td>
-                    <td class="px-3 py-2.5 text-right font-bold text-indigo-700 tabular-nums">${rupiah(s.total)}</td>
-                </tr>`).join('') || `<tr><td colspan="5" class="text-center py-6 text-slate-400">Belum ada transaksi.</td></tr>`;
-        }
-
-        // ==================== KASIR (POS) ====================
-        function setPosTab(tab) {
-            posActiveTab = tab;
-            const bR = document.getElementById('pos-tab-retail');
-            const bD = document.getElementById('pos-tab-digital');
-            if (tab === 'retail') {
-                bR.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-sm transition';
-                bD.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
-            } else {
-                bD.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-sm transition';
-                bR.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
-            }
-            renderPos();
-        }
-        function renderPos() {
-            const mitraDl = getCurrentMitraDownline();
-            const shownBalance = mitraDl ? (mitraDl.balance || 0) : (apiConfig.balance || 0);
-            document.getElementById('pos-balance-label').textContent = mitraDl ? 'Saldo Mitra Anda' : 'Saldo Live Server API';
-            document.getElementById('pos-api-balance').textContent = rupiah(shownBalance);
-
-            const q = (document.getElementById('pos-search')?.value || '').toLowerCase();
-            const grid = document.getElementById('pos-product-grid');
-            if (posActiveTab === 'retail') {
-                const list = products.filter(p => (p.branchId === activeBranchId || currentUser?.role === 'mitra') && (p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)));
-                grid.innerHTML = list.map(p => `
-                    <button onclick="addToCart('${p.id}')" class="text-left bg-white p-3.5 rounded-2xl border border-slate-200 hover:border-indigo-400 hover:shadow-md transition flex flex-col justify-between gap-2">
-                        <div>
-                            <div class="text-[10px] font-bold text-slate-400">${p.sku}</div>
-                            <div class="text-xs font-bold text-slate-900 mt-0.5 line-clamp-2">${p.name}</div>
-                        </div>
-                        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
-                            <span class="text-xs font-extrabold text-indigo-700 tabular-nums">${rupiah(p.price)}</span>
-                            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">Stok ${p.stock}</span>
-                        </div>
-                    </button>`).join('') || `<div class="col-span-full text-center py-8 text-xs text-slate-400">Produk tidak ditemukan.</div>`;
-            } else {
-                const list = DIGITAL_PRODUCTS.filter(d => d.name.toLowerCase().includes(q) || d.code.toLowerCase().includes(q));
-                grid.innerHTML = list.map(d => {
-                    const sellPrice = mitraDl ? d.cost + (mitraDl.markup || 0) : d.price;
-                    return `<button onclick="quickSelectDigital('${d.code}')" class="text-left bg-white p-3.5 rounded-2xl border border-indigo-100 hover:border-indigo-400 hover:shadow-md transition flex flex-col justify-between gap-2">
-                        <div>
-                            <div class="text-[10px] font-bold text-indigo-500">${d.code}</div>
-                            <div class="text-xs font-bold text-slate-900 mt-0.5">${d.name}</div>
-                        </div>
-                        <div class="text-xs font-extrabold text-indigo-700 tabular-nums pt-2 border-t border-slate-100">${rupiah(sellPrice)}</div>
-                    </button>`;
-                }).join('');
-            }
-            renderCart();
-        }
-        function quickSelectDigital(code) {
-            switchPage('digital');
-            document.getElementById('dig-product').value = code;
-            updateDigitalPricePreview();
-        }
-        function addToCart(id) {
-            const p = products.find(x => x.id === id);
+        function openEditSuperMarkup(code) {
+            const p = DEFAULT_DIGITAL_PRODUCTS.find(x => x.code === code);
             if (!p) return;
-            const existing = cart.find(c => c.id === id);
-            if (existing) existing.qty += 1;
-            else cart.push({ id: p.id, name: p.name, price: p.price, qty: 1 });
-            renderCart();
-        }
-        function clearCart() { cart = []; renderCart(); }
-        function renderCart() {
-            const box = document.getElementById('pos-cart-items');
-            box.innerHTML = cart.map((c, idx) => `
-                <div class="flex items-center justify-between gap-2 pt-2 first:pt-0">
-                    <div class="min-w-0">
-                        <div class="text-xs font-bold text-slate-900 truncate">${c.name}</div>
-                        <div class="text-[11px] text-slate-500">${c.qty} × ${rupiah(c.price)}</div>
+            const currentMarkup = db.superAdminProductMarkup[code] ?? db.apiConfig.globalMarkup ?? 0;
+            openModal('Atur Markup Produk (Super Admin)', `
+                <form action="javascript:void(0);" onsubmit="saveSuperMarkup(event, '${code}')" class="space-y-4">
+                    <div class="text-sm font-bold text-slate-800">${p.name} <span class="text-xs text-slate-400">(${p.code})</span></div>
+                    <div class="text-xs text-slate-500">Harga Asli Server: <b>${rp(p.basePrice)}</b></div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Markup Khusus Produk (Rp)</label>
+                        <input id="sm-val" type="number" min="0" required value="${currentMarkup}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 font-bold text-sm">
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <span class="text-xs font-bold text-slate-900 tabular-nums">${rupiah(c.qty * c.price)}</span>
-                        <button onclick="cart.splice(${idx},1);renderCart();" class="text-rose-500 hover:text-rose-700"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 text-white font-semibold text-sm">Simpan Markup</button>
+                </form>
+            `);
+        }
+
+        function saveSuperMarkup(e, code) {
+            e.preventDefault();
+            db.superAdminProductMarkup[code] = Number(document.getElementById('sm-val').value || 0);
+            saveDB();
+            closeModal();
+            toast('Markup produk berhasil diperbarui!');
+            renderPage();
+        }
+
+        function openEditMitraPrice(code) {
+            const p = DEFAULT_DIGITAL_PRODUCTS.find(x => x.code === code);
+            if (!p) return;
+            const modal = getSuperAdminPrice(code);
+            const currSell = getDigitalSellPrice(code);
+            openModal('Atur Harga Jual Produk Digital', `
+                <form action="javascript:void(0);" onsubmit="saveMitraPrice(event, '${code}')" class="space-y-4">
+                    <div class="text-sm font-bold text-slate-800">${p.name} <span class="text-xs text-slate-400">(${p.code})</span></div>
+                    <div class="text-xs text-slate-500">Harga Modal Anda: <b>${rp(modal)}</b></div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Harga Jual ke Pelanggan (Rp)</label>
+                        <input id="mp-val" type="number" min="${modal}" required value="${currSell}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 font-bold text-sm">
                     </div>
-                </div>`).join('') || `<div class="text-center py-8 text-xs text-slate-400">Keranjang kosong</div>`;
-            const total = cart.reduce((a, b) => a + b.qty * b.price, 0);
-            document.getElementById('pos-cart-total').textContent = rupiah(total);
-            lucide.createIcons();
-        }
-        function checkoutCart() {
-            if (!cart.length) return showToast('Keranjang masih kosong!', 'error');
-            const total = cart.reduce((a, b) => a + b.qty * b.price, 0);
-            const method = document.getElementById('pos-payment-method').value;
-            cart.forEach(c => {
-                const p = products.find(x => x.id === c.id);
-                if (p) p.stock = Math.max(0, p.stock - c.qty);
-            });
-            sales.unshift({
-                id: 'TRX-' + Date.now().toString().slice(-6),
-                date: new Date().toISOString(),
-                cashierName: currentUser.name,
-                branchId: activeBranchId,
-                branchName: getBranchName(activeBranchId),
-                method, total, items: [...cart]
-            });
-            cart = [];
-            saveData();
-            renderAll();
-            showToast(`Pembayaran ${rupiah(total)} berhasil!`);
+                    <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 text-white font-semibold text-sm">Simpan Harga Jual</button>
+                </form>
+            `);
         }
 
-        // ==================== PRODUK DIGITAL & API ====================
-        function renderDigitalPage() {
-            const mitraDl = getCurrentMitraDownline();
-            const shownBalance = mitraDl ? (mitraDl.balance || 0) : (apiConfig.balance || 0);
-            document.getElementById('digital-balance-label').textContent = mitraDl ? 'Saldo Mitra Anda' : 'Saldo Server API H2H';
-            document.getElementById('digital-balance').textContent = rupiah(shownBalance);
-
-            const sel = document.getElementById('dig-product');
-            sel.innerHTML = DIGITAL_PRODUCTS.map(d => {
-                const sell = mitraDl ? d.cost + (mitraDl.markup || 0) : d.price;
-                return `<option value="${d.code}">${d.name} — ${rupiah(sell)}</option>`;
-            }).join('');
-            updateDigitalPricePreview();
-
-            document.getElementById('dig-tx-count').textContent = `${digitalTransactions.length} transaksi`;
-            document.getElementById('dig-tx-list').innerHTML = digitalTransactions.map(t => `
-                <tr>
-                    <td class="px-3 py-2.5 text-slate-500">${formatDateTime(t.date)}</td>
-                    <td class="px-3 py-2.5 font-semibold text-slate-800">${t.productName}</td>
-                    <td class="px-3 py-2.5 text-slate-600">${t.target}</td>
-                    <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${t.status === 'SUKSES' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${t.status}</span></td>
-                    <td class="px-3 py-2.5 text-right font-bold text-indigo-700 tabular-nums">${rupiah(t.price)}</td>
-                </tr>`).join('') || `<tr><td colspan="5" class="text-center py-6 text-slate-400">Belum ada transaksi produk digital.</td></tr>`;
-        }
-        function updateDigitalPricePreview() {
-            const code = document.getElementById('dig-product')?.value;
-            const d = DIGITAL_PRODUCTS.find(x => x.code === code) || DIGITAL_PRODUCTS[0];
-            if (!d) return;
-            const mitraDl = getCurrentMitraDownline();
-            const sell = mitraDl ? d.cost + (mitraDl.markup || 0) : d.price;
-            document.getElementById('dig-modal-price').textContent = rupiah(d.cost);
-            document.getElementById('dig-sell-price').textContent = rupiah(sell);
-        }
-        function toggleApiSettingsPanel() {
-            const panel = document.getElementById('api-settings-panel');
-            panel.classList.toggle('hidden');
-            if (!panel.classList.contains('hidden')) {
-                document.getElementById('api-provider').value = apiConfig.provider;
-                renderApiProviderFields();
-            }
-        }
-        function renderApiProviderFields() {
-            const prov = document.getElementById('api-provider').value;
-            const box = document.getElementById('api-fields-container');
-            if (prov === 'portalpulsa') {
-                box.innerHTML = `
-                    <div><label class="block text-xs font-semibold text-slate-700 mb-1">User ID Server</label><input type="text" id="cfg-pp-user" value="${apiConfig.ppUserId || ''}" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs"></div>
-                    <div><label class="block text-xs font-semibold text-slate-700 mb-1">API Key</label><input type="text" id="cfg-pp-key" value="${apiConfig.ppKey || ''}" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs"></div>
-                    <div><label class="block text-xs font-semibold text-slate-700 mb-1">API Secret</label><input type="password" id="cfg-pp-secret" value="${apiConfig.ppSecret || ''}" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs"></div>
-                    <div><label class="block text-xs font-semibold text-slate-700 mb-1">URL Proxy Backend</label><input type="url" id="cfg-pp-proxy" value="${apiConfig.ppProxyUrl || ''}" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs"></div>`;
-            } else {
-                box.innerHTML = `
-                    <div><label class="block text-xs font-semibold text-slate-700 mb-1">Member ID</label><input type="text" id="cfg-okc-id" value="${apiConfig.okcMemberId || ''}" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs"></div>
-                    <div><label class="block text-xs font-semibold text-slate-700 mb-1">PIN Transaksi</label><input type="password" id="cfg-okc-pin" value="${apiConfig.okcPin || ''}" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs"></div>
-                    <div><label class="block text-xs font-semibold text-slate-700 mb-1">Password</label><input type="password" id="cfg-okc-pass" value="${apiConfig.okcPassword || ''}" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs"></div>
-                    <div><label class="block text-xs font-semibold text-slate-700 mb-1">URL Proxy Backend</label><input type="url" id="cfg-okc-proxy" value="${apiConfig.okcProxyUrl || ''}" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs"></div>`;
-            }
-        }
-        function saveApiConfig(e) {
+        function saveMitraPrice(e, code) {
             e.preventDefault();
-            apiConfig.provider = document.getElementById('api-provider').value;
-            if (apiConfig.provider === 'portalpulsa') {
-                apiConfig.ppUserId = document.getElementById('cfg-pp-user').value.trim();
-                apiConfig.ppKey = document.getElementById('cfg-pp-key').value.trim();
-                apiConfig.ppSecret = document.getElementById('cfg-pp-secret').value.trim();
-                apiConfig.ppProxyUrl = document.getElementById('cfg-pp-proxy').value.trim();
-            } else {
-                apiConfig.okcMemberId = document.getElementById('cfg-okc-id').value.trim();
-                apiConfig.okcPin = document.getElementById('cfg-okc-pin').value.trim();
-                apiConfig.okcPassword = document.getElementById('cfg-okc-pass').value.trim();
-                apiConfig.okcProxyUrl = document.getElementById('cfg-okc-proxy').value.trim();
-            }
-            saveData();
-            toggleApiSettingsPanel();
-            showToast('Konfigurasi API berhasil disimpan!');
-        }
-        async function checkApiBalance() {
-            const mitraDl = getCurrentMitraDownline();
-            if (mitraDl) return showToast(`Saldo Mitra Anda saat ini: ${rupiah(mitraDl.balance || 0)}`, 'info');
-            if (apiConfig.provider === 'portalpulsa') {
-                if (!apiConfig.ppUserId || !apiConfig.ppKey || !apiConfig.ppSecret) {
-                    return showToast('Lengkapi konfigurasi API terlebih dahulu di menu Pengaturan API.', 'error');
-                }
-                try {
-                    const res = await fetch(apiConfig.ppProxyUrl, {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ userId: apiConfig.ppUserId, key: apiConfig.ppKey, secret: apiConfig.ppSecret, payload: { inquiry: 'S' } })
-                    });
-                    const data = await res.json();
-                    if (data && data.result === 'success') {
-                        apiConfig.balance = Number(data.balance) || 0;
-                        saveData();
-                        renderAll();
-                        showToast(`Saldo Live berhasil diperbarui: ${rupiah(apiConfig.balance)}`);
-                    } else {
-                        showToast(data?.message || 'Gagal membaca saldo server.', 'error');
-                    }
-                } catch (err) {
-                    showToast('Koneksi ke proxy server gagal.', 'error');
-                }
-            } else {
-                showToast('Konfigurasi Server B siap digunakan.', 'info');
-            }
-        }
-        async function submitDigitalOrder(e) {
-            e.preventDefault();
-            const target = document.getElementById('dig-target').value.trim();
-            const code = document.getElementById('dig-product').value;
-            const d = DIGITAL_PRODUCTS.find(x => x.code === code);
-            if (!d) return;
-            const mitraDl = getCurrentMitraDownline();
-            const price = mitraDl ? d.cost + (mitraDl.markup || 0) : d.price;
-            if (mitraDl) {
-                if ((mitraDl.balance || 0) < price) return showToast('Saldo Mitra tidak mencukupi. Silakan ajukan Topup Saldo.', 'error');
-                mitraDl.balance -= price;
-            }
-            digitalTransactions.unshift({
-                id: 'DIG-' + Date.now().toString().slice(-6),
-                date: new Date().toISOString(),
-                productName: d.name, target, price, status: 'DIPROSES'
-            });
-            saveData();
-            e.target.reset();
-            renderAll();
-            showToast(`Order ${d.name} ke ${target} sedang diproses!`);
+            const val = Number(document.getElementById('mp-val').value || 0);
+            if (!db.mitraDigitalPrices[currentUser.id]) db.mitraDigitalPrices[currentUser.id] = {};
+            db.mitraDigitalPrices[currentUser.id][code] = val;
+            saveDB();
+            closeModal();
+            toast('Harga jual produk digital berhasil diperbarui!');
+            renderPage();
         }
 
-        // ==================== PRODUK, LAPORAN, MITRA & CABANG ====================
-        function renderProducts() {
-            const list = products.filter(p => p.branchId === activeBranchId);
-            document.getElementById('products-table-body').innerHTML = list.map(p => `
-                <tr>
-                    <td class="px-4 py-3 font-mono text-slate-500">${p.sku}</td>
-                    <td class="px-4 py-3 font-bold text-slate-900">${p.name}</td>
-                    <td class="px-4 py-3 text-right tabular-nums">${rupiah(p.cost)}</td>
-                    <td class="px-4 py-3 text-right font-bold text-indigo-700 tabular-nums">${rupiah(p.price)}</td>
-                    <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded-full bg-slate-100 font-bold">${p.stock}</span></td>
-                    <td class="px-4 py-3 text-right"><button onclick="deleteProduct('${p.id}')" class="text-rose-600 hover:underline font-semibold">Hapus</button></td>
-                </tr>`).join('') || `<tr><td colspan="6" class="text-center py-6 text-slate-400">Belum ada produk di cabang ini.</td></tr>`;
+        // ==================== PAGE: PRODUK FISIK & STOK PER CABANG ====================
+        function renderProductsPage() {
+            const branchId = getActiveBranchIdForStock();
+            const branchName = getBranchName(branchId);
+            const list = db.products.filter(p => currentUser.role === 'admin' || p.ownerId === currentUser.id || p.ownerId === 'u_admin');
+
+            return `
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <div class="text-xs sm:text-sm text-slate-600">
+                        Atur produk dan stok khusus untuk cabang: <b class="text-indigo-700">${branchName}</b>
+                    </div>
+                    <button onclick="openProductModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Tambah Produk
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-left min-w-[600px]">
+                            <thead class="bg-slate-50 text-slate-500 uppercase">
+                                <tr>
+                                    <th class="p-3">Produk</th>
+                                    <th class="p-3">Kategori</th>
+                                    <th class="p-3">Harga Jual</th>
+                                    <th class="p-3 text-center">Stok di ${branchName}</th>
+                                    <th class="p-3 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${list.map(p => {
+                                    const stok = (p.stockByBranch && p.stockByBranch[branchId]) || 0;
+                                    return `
+                                    <tr>
+                                        <td class="p-3 font-bold text-slate-900">${p.name}</td>
+                                        <td class="p-3 text-slate-500">${p.category}</td>
+                                        <td class="p-3 font-extrabold text-indigo-600">${rp(p.price)}</td>
+                                        <td class="p-3">
+                                            <div class="flex items-center justify-center gap-2">
+                                                <button onclick="adjustStock('${p.id}', '${branchId}', -1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">-</button>
+                                                <span class="w-8 text-center font-bold">${stok}</span>
+                                                <button onclick="adjustStock('${p.id}', '${branchId}', 1)" class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-bold">+</button>
+                                            </div>
+                                        </td>
+                                        <td class="p-3 text-right space-x-2 whitespace-nowrap">
+                                            <button onclick="openProductModal('${p.id}')" class="text-indigo-600 font-semibold hover:underline">Ubah Harga</button>
+                                            <button onclick="deleteProduct('${p.id}')" class="text-rose-500 font-semibold hover:underline">Hapus</button>
+                                        </td>
+                                    </tr>`;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
         }
-        function handleAddProduct(e) {
+
+        function adjustStock(prodId, branchId, delta) {
+            const p = db.products.find(x => x.id === prodId);
+            if (!p || !branchId) return;
+            p.stockByBranch = p.stockByBranch || {};
+            p.stockByBranch[branchId] = Math.max(0, Number(p.stockByBranch[branchId] || 0) + delta);
+            saveDB();
+            renderPage();
+        }
+
+        function openProductModal(prodId = null) {
+            const p = prodId ? db.products.find(x => x.id === prodId) : null;
+            openModal(p ? 'Ubah Produk & Harga Jual' : 'Tambah Produk Baru', `
+                <form action="javascript:void(0);" onsubmit="saveProduct(event, '${prodId || ''}')" class="space-y-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Produk</label>
+                        <input id="p-name" type="text" required value="${p ? p.name : ''}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
+                        <input id="p-cat" type="text" required value="${p ? p.category : 'Minuman'}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Harga Jual (Rp)</label>
+                        <input id="p-price" type="number" min="0" required value="${p ? p.price : ''}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold">
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 text-white font-semibold text-sm">Simpan Produk</button>
+                </form>
+            `);
+        }
+
+        function saveProduct(e, prodId) {
             e.preventDefault();
-            products.unshift({
-                id: 'p-' + Date.now(), branchId: activeBranchId,
-                sku: document.getElementById('prod-sku').value.trim(),
-                name: document.getElementById('prod-name').value.trim(),
-                cost: Number(document.getElementById('prod-cost').value) || 0,
-                price: Number(document.getElementById('prod-price').value) || 0,
-                stock: Number(document.getElementById('prod-stock').value) || 0
-            });
-            saveData(); closeModal('modal-add-product'); e.target.reset(); renderAll(); showToast('Produk berhasil ditambahkan.');
+            const name = document.getElementById('p-name').value.trim();
+            const category = document.getElementById('p-cat').value.trim();
+            const price = Number(document.getElementById('p-price').value || 0);
+            if (prodId) {
+                const p = db.products.find(x => x.id === prodId);
+                if (p) { p.name = name; p.category = category; p.price = price; }
+                toast('Harga & data produk diperbarui!');
+            } else {
+                const bId = getActiveBranchIdForStock();
+                db.products.push({
+                    id: uid('p'), name, category, price,
+                    ownerId: currentUser.id,
+                    stockByBranch: bId ? { [bId]: 0 } : {}
+                });
+                toast('Produk baru berhasil ditambahkan!');
+            }
+            saveDB();
+            closeModal();
+            renderPage();
         }
+
         function deleteProduct(id) {
-            products = products.filter(p => p.id !== id);
-            saveData(); renderAll(); showToast('Produk dihapus.', 'info');
-        }
-        function renderReports() {
-            document.getElementById('reports-sales-body').innerHTML = sales.map(s => `
-                <tr>
-                    <td class="px-3 py-2.5 font-mono text-slate-500">${s.id}</td>
-                    <td class="px-3 py-2.5 text-slate-500">${formatDateTime(s.date)}</td>
-                    <td class="px-3 py-2.5 font-semibold">${s.cashierName}</td>
-                    <td class="px-3 py-2.5">${s.method}</td>
-                    <td class="px-3 py-2.5 text-right font-bold text-indigo-700 tabular-nums">${rupiah(s.total)}</td>
-                </tr>`).join('') || `<tr><td colspan="5" class="text-center py-6 text-slate-400">Belum ada penjualan.</td></tr>`;
-        }
-        function renderDownlines() {
-            document.getElementById('downlines-table-body').innerHTML = downlines.map(d => `
-                <tr>
-                    <td class="px-4 py-3 font-mono text-slate-500">${d.code}</td>
-                    <td class="px-4 py-3 font-bold text-slate-900">${d.name}</td>
-                    <td class="px-4 py-3 text-slate-600">${d.phone}</td>
-                    <td class="px-4 py-3 text-right tabular-nums">${rupiah(d.markup)}</td>
-                    <td class="px-4 py-3 text-right font-bold text-emerald-700 tabular-nums">${rupiah(d.balance)}</td>
-                    <td class="px-4 py-3 text-right"><button onclick="deleteDownline('${d.id}')" class="text-rose-600 hover:underline font-semibold">Hapus</button></td>
-                </tr>`).join('') || `<tr><td colspan="6" class="text-center py-6 text-slate-400">Belum ada mitra / downline terdaftar.</td></tr>`;
-        }
-        function handleAddDownline(e) {
-            e.preventDefault();
-            downlines.unshift({
-                id: 'dl-' + Date.now(), code: 'MTR-' + Date.now().toString().slice(-4),
-                name: document.getElementById('dl-name').value.trim(),
-                phone: document.getElementById('dl-phone').value.trim(),
-                markup: Number(document.getElementById('dl-markup').value) || 0,
-                balance: Number(document.getElementById('dl-balance').value) || 0,
-                createdAt: new Date().toISOString()
-            });
-            saveData(); closeModal('modal-add-downline'); e.target.reset(); renderAll(); showToast('Mitra berhasil ditambahkan.');
-        }
-        function deleteDownline(id) {
-            downlines = downlines.filter(d => d.id !== id);
-            saveData(); renderAll(); showToast('Mitra dihapus.', 'info');
-        }
-        function renderSettings() {
-            document.getElementById('branches-list').innerHTML = branches.map(b => `
-                <div class="flex items-center justify-between px-3.5 py-2.5 bg-slate-50 rounded-xl border border-slate-200">
-                    <span class="text-xs font-bold text-slate-800">${b.name}</span>
-                    <span class="text-[10px] font-semibold text-slate-400">${b.id}</span>
-                </div>`).join('');
-        }
-        function addBranch(e) {
-            e.preventDefault();
-            const name = document.getElementById('new-branch-name').value.trim().toUpperCase();
-            if (!name) return;
-            branches.push({ id: 'b-' + Date.now(), name });
-            saveData(); e.target.reset(); initAppShell(); showToast('Cabang baru ditambahkan.');
+            db.products = db.products.filter(x => x.id !== id);
+            saveDB();
+            renderPage();
+            toast('Produk dihapus.', 'info');
         }
 
-        // ==================== NOTIFIKASI ADMIN & TOPUP MITRA ====================
-        function renderAdminNotifBadge() {
-            const badge = document.getElementById('admin-notif-badge');
-            if (!badge) return;
-            const count = adminNotifications.filter(n => n.status === 'UNREAD' || n.status === 'PENDING').length;
-            badge.textContent = count;
-            badge.classList.toggle('hidden', count === 0);
-        }
-        function openAdminNotificationsModal() {
-            document.getElementById('admin-notif-list').innerHTML = adminNotifications.map(n => {
-                const isTopupPending = n.type === 'TOPUP' && n.status === 'PENDING';
-                return `<div class="p-3.5 rounded-xl border ${n.status === 'PENDING' || n.status === 'UNREAD' ? 'bg-indigo-50/40 border-indigo-200' : 'bg-slate-50 border-slate-200'} space-y-2">
-                    <div class="flex items-start justify-between gap-2">
-                        <div>
-                            <div class="text-xs font-bold text-slate-900">${n.title}</div>
-                            <div class="text-[11px] text-slate-600 mt-0.5">${n.message}</div>
-                            <div class="text-[10px] text-slate-400 mt-1">${formatDateTime(n.date)}</div>
+        // ==================== PAGE: CABANG ====================
+        function renderBranchesPage() {
+            const branches = getVisibleBranches();
+            return `
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <div class="text-sm text-slate-600">Kelola daftar cabang usaha Anda.</div>
+                    <button onclick="openAddBranchModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold flex items-center gap-1.5">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Tambah Cabang
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    ${branches.map(b => `
+                        <div class="bg-white rounded-3xl border border-slate-200 p-5">
+                            <div class="flex items-start justify-between gap-2 mb-2">
+                                <div class="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="building-2" class="w-5 h-5"></i></div>
+                                ${branches.length > 1 ? `<button onclick="deleteBranch('${b.id}')" class="text-xs text-rose-500 font-semibold hover:underline">Hapus</button>` : ''}
+                            </div>
+                            <div class="font-bold text-slate-900">${b.name}</div>
+                            <div class="text-xs text-slate-500 mt-0.5">${b.address || '-'}</div>
                         </div>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${n.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-700' : n.status === 'REJECTED' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}">${n.status}</span>
-                    </div>
-                    ${isTopupPending ? `<div class="flex gap-2 pt-1">
-                        <button onclick="approveTopupNotif('${n.id}')" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Setujui &amp; Tambah Saldo</button>
-                        <button onclick="rejectTopupNotif('${n.id}')" class="px-3 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold">Tolak</button>
-                    </div>` : (n.status === 'UNREAD' ? `<button onclick="markNotifRead('${n.id}')" class="text-[11px] font-semibold text-indigo-600 hover:underline">Tandai Dibaca</button>` : '')}
-                </div>`;
-            }).join('') || `<div class="text-center py-8 text-xs text-slate-400">Belum ada notifikasi.</div>`;
-            openModal('modal-admin-notif');
-        }
-        function markNotifRead(id) {
-            const n = adminNotifications.find(x => x.id === id);
-            if (n) { n.status = 'READ'; saveData(); renderAdminNotifBadge(); openAdminNotificationsModal(); }
-        }
-        function submitTopupRequest(e) {
-            e.preventDefault();
-            const amount = Number(document.getElementById('req-topup-amount').value) || 0;
-            const method = document.getElementById('req-topup-method').value;
-            const note = document.getElementById('req-topup-note').value.trim();
-            const dl = getCurrentMitraDownline();
-            adminNotifications.unshift({
-                id: 'ntf-' + Date.now(), type: 'TOPUP',
-                title: 'Permintaan Topup Saldo',
-                message: `${currentUser.name} mengajukan topup ${rupiah(amount)} via ${method}${note ? ' (' + note + ')' : ''}`,
-                amount, downlineId: dl?.id || '', date: new Date().toISOString(), status: 'PENDING'
-            });
-            closeModal('modal-request-topup'); e.target.reset(); saveData(); renderAdminNotifBadge();
-            showToast('Permintaan topup terkirim! Menunggu persetujuan Admin.');
-        }
-        function approveTopupNotif(id) {
-            const n = adminNotifications.find(x => x.id === id);
-            if (!n) return;
-            const dl = downlines.find(d => d.id === n.downlineId);
-            if (dl) dl.balance = (Number(dl.balance) || 0) + (Number(n.amount) || 0);
-            n.status = 'APPROVED';
-            saveData(); renderAll(); openAdminNotificationsModal();
-            showToast(`Topup ${rupiah(n.amount)} disetujui & ditambahkan ke saldo!`);
-        }
-        function rejectTopupNotif(id) {
-            const n = adminNotifications.find(x => x.id === id);
-            if (!n) return;
-            n.status = 'REJECTED';
-            saveData(); renderAdminNotifBadge(); openAdminNotificationsModal();
-            showToast('Permintaan topup ditolak.', 'info');
+                    `).join('')}
+                </div>
+            `;
         }
 
-        // ==================== INIT ====================
-        window.addEventListener('DOMContentLoaded', () => {
-            loadData();
+        function openAddBranchModal() {
+            openModal('Tambah Cabang Baru', `
+                <form action="javascript:void(0);" onsubmit="saveBranch(event)" class="space-y-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Cabang</label>
+                        <input id="b-name" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Alamat</label>
+                        <input id="b-addr" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 text-white font-semibold text-sm">Simpan Cabang</button>
+                </form>
+            `);
+        }
+
+        function saveBranch(e) {
+            e.preventDefault();
+            db.branches.push({
+                id: uid('b'), name: document.getElementById('b-name').value.trim(),
+                address: document.getElementById('b-addr').value.trim(), ownerId: currentUser.id
+            });
+            saveDB();
+            closeModal();
+            renderBranchSelector();
+            renderPage();
+            toast('Cabang baru berhasil ditambahkan!');
+        }
+
+        function deleteBranch(id) {
+            db.branches = db.branches.filter(b => b.id !== id);
+            saveDB();
+            renderBranchSelector();
+            renderPage();
+            toast('Cabang dihapus.', 'info');
+        }
+
+        // ==================== PAGE: USERS (MITRA & KASIR + SANDI & RESET) ====================
+        function renderUsersPage() {
+            const isAdmin = currentUser.role === 'admin';
+            const users = db.users.filter(u => isAdmin ? u.id !== currentUser.id : (u.role === 'kasir' && u.ownerId === currentUser.id));
+
+            return `
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <div class="text-sm text-slate-600">${isAdmin ? 'Kelola semua akun Admin Mitra & Kasir beserta sandi.' : 'Kelola akun kasir di bawah cabang Anda beserta sandi.'}</div>
+                    <button onclick="openAddUserModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold flex items-center gap-1.5">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i> Tambah Akun
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-left min-w-[680px]">
+                            <thead class="bg-slate-50 text-slate-500 uppercase">
+                                <tr>
+                                    <th class="p-3">Nama / Username</th>
+                                    <th class="p-3">Sandi</th>
+                                    <th class="p-3">Level Akun</th>
+                                    <th class="p-3">Cabang</th>
+                                    ${isAdmin ? `<th class="p-3">Saldo</th>` : ''}
+                                    <th class="p-3 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${users.map(u => {
+                                    const shown = !!revealedPasswords[u.id];
+                                    return `
+                                    <tr>
+                                        <td class="p-3">
+                                            <div class="font-bold text-slate-900">${u.name}</div>
+                                            <div class="text-slate-400">@${u.username}</div>
+                                        </td>
+                                        <td class="p-3">
+                                            <div class="inline-flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-lg font-mono">
+                                                <span>${shown ? u.password : '••••••'}</span>
+                                                <button onclick="togglePasswordView('${u.id}')" class="text-slate-500 hover:text-indigo-600" title="Tampilkan/Sembunyikan Sandi">
+                                                    <i data-lucide="${shown ? 'eye-off' : 'eye'}" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                            </div>
+                                        </td>
+                                        <td class="p-3">
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${u.role === 'mitra' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'}">
+                                                ${u.role === 'mitra' ? 'ADMIN MITRA' : 'KASIR'}
+                                            </span>
+                                        </td>
+                                        <td class="p-3">${getBranchName(u.branchId)}</td>
+                                        ${isAdmin ? `<td class="p-3 font-bold text-emerald-600">${u.role === 'mitra' ? rp(u.balance) : '-'}</td>` : ''}
+                                        <td class="p-3 text-right space-x-2 whitespace-nowrap">
+                                            <button onclick="openResetPasswordModal('${u.id}')" class="text-amber-600 font-semibold hover:underline">Reset Sandi</button>
+                                            ${isAdmin && u.role === 'mitra' ? `<button onclick="openQuickAddSaldo('${u.id}')" class="text-indigo-600 font-semibold hover:underline">+Saldo</button>` : ''}
+                                            <button onclick="deleteUser('${u.id}')" class="text-rose-500 font-semibold hover:underline">Hapus</button>
+                                        </td>
+                                    </tr>`;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function togglePasswordView(userId) {
+            revealedPasswords[userId] = !revealedPasswords[userId];
+            renderPage();
+        }
+
+        function openResetPasswordModal(userId) {
+            const u = db.users.find(x => x.id === userId);
+            if (!u) return;
+            openModal(`Reset Sandi: ${u.name}`, `
+                <form action="javascript:void(0);" onsubmit="saveResetPassword(event, '${u.id}')" class="space-y-4">
+                    <div class="text-xs text-slate-500">Username: <b>@${u.username}</b></div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Password Baru</label>
+                        <input id="rst-pass" type="text" required minlength="3" value="${u.password}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono">
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold text-sm">Simpan Sandi Baru</button>
+                </form>
+            `);
+        }
+
+        function saveResetPassword(e, userId) {
+            e.preventDefault();
+            const u = db.users.find(x => x.id === userId);
+            if (u) u.password = document.getElementById('rst-pass').value;
+            saveDB();
+            closeModal();
+            renderPage();
+            toast('Sandi berhasil direset!');
+        }
+
+        function openQuickAddSaldo(userId) {
+            const u = db.users.find(x => x.id === userId);
+            if (!u) return;
+            openModal(`Tambah Saldo: ${u.name}`, `
+                <form action="javascript:void(0);" onsubmit="saveQuickSaldo(event, '${u.id}')" class="space-y-4">
+                    <input id="qs-amt" type="number" min="1000" required value="50000" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 font-bold text-sm">
+                    <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm">Tambahkan Saldo</button>
+                </form>
+            `);
+        }
+
+        function saveQuickSaldo(e, userId) {
+            e.preventDefault();
+            const u = db.users.find(x => x.id === userId);
+            if (u) u.balance = Number(u.balance || 0) + Number(document.getElementById('qs-amt').value || 0);
+            saveDB();
+            closeModal();
+            renderPage();
+            toast('Saldo berhasil ditambahkan!');
+        }
+
+        function openAddUserModal() {
+            const isAdmin = currentUser.role === 'admin';
+            const branches = getVisibleBranches();
+            openModal('Tambah Akun Baru', `
+                <form action="javascript:void(0);" onsubmit="saveNewUser(event)" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Lengkap</label>
+                        <input id="nu-name" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Username</label>
+                        <input id="nu-user" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+                        <input id="nu-pass" type="text" required value="123" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    ${isAdmin ? `
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Level Akun</label>
+                            <select id="nu-role" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                                <option value="mitra">Admin Mitra</option>
+                                <option value="kasir">Kasir</option>
+                            </select>
+                        </div>` : `<input type="hidden" id="nu-role" value="kasir">`}
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Cabang Tugas</label>
+                        <select id="nu-branch" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                            ${branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('')}
+                        </select>
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 text-white font-semibold text-sm">Simpan Akun</button>
+                </form>
+            `);
+        }
+
+        function saveNewUser(e) {
+            e.preventDefault();
+            const username = document.getElementById('nu-user').value.trim().toLowerCase();
+            if (db.users.some(u => u.username.toLowerCase() === username)) return toast('Username sudah dipakai!', 'error');
+            const role = document.getElementById('nu-role').value;
+            db.users.push({
+                id: uid('u'), name: document.getElementById('nu-name').value.trim(),
+                username, password: document.getElementById('nu-pass').value, role,
+                balance: 0, ownerId: role === 'kasir' ? (currentUser.role === 'mitra' ? currentUser.id : 'u_admin') : null,
+                branchId: role === 'mitra' ? 'ALL' : document.getElementById('nu-branch').value
+            });
+            saveDB();
+            closeModal();
+            renderPage();
+            toast('Akun baru berhasil dibuat!');
+        }
+
+        function deleteUser(id) {
+            db.users = db.users.filter(u => u.id !== id);
+            saveDB();
+            renderPage();
+            toast('Akun dihapus.', 'info');
+        }
+
+        // ==================== PAGE: LAPORAN ====================
+        function renderReportsPage() {
+            const trx = db.transactions.filter(t => currentUser.role === 'admin' || t.ownerId === getOwnerMitraId());
+            const totalOmset = trx.reduce((s, x) => s + Number(x.total || 0), 0);
+            return `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+                    <div class="bg-white rounded-3xl border border-slate-200 p-5">
+                        <div class="text-xs text-slate-400 font-semibold mb-1">Total Transaksi Toko</div>
+                        <div class="text-2xl font-extrabold text-slate-900">${trx.length}</div>
+                    </div>
+                    <div class="bg-white rounded-3xl border border-slate-200 p-5">
+                        <div class="text-xs text-slate-400 font-semibold mb-1">Total Omset Penjualan</div>
+                        <div class="text-2xl font-extrabold text-indigo-600">${rp(totalOmset)}</div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-slate-50 text-slate-500 uppercase">
+                                <tr>
+                                    <th class="p-3">Waktu / ID</th>
+                                    <th class="p-3">Cabang</th>
+                                    <th class="p-3">Kasir</th>
+                                    <th class="p-3">Item</th>
+                                    <th class="p-3 text-right">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${trx.length ? trx.map(t => `
+                                    <tr>
+                                        <td class="p-3"><div class="font-bold">${t.id}</div><div class="text-slate-400">${t.time}</div></td>
+                                        <td class="p-3">${getBranchName(t.branchId)}</td>
+                                        <td class="p-3">${t.userName}</td>
+                                        <td class="p-3">${t.items}</td>
+                                        <td class="p-3 text-right font-extrabold text-indigo-600">${rp(t.total)}</td>
+                                    </tr>
+                                `).join('') : `<tr><td colspan="5" class="p-6 text-center text-slate-400">Belum ada transaksi penjualan.</td></tr>`}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Init Lucide icons on load
+        window.onload = function() {
             lucide.createIcons();
-            if (currentUser) initAppShell();
-        });
+        };
     </script>
 </body>
 </html>
