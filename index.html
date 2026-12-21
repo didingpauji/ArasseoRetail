@@ -499,9 +499,23 @@
                         sn: String(refSn),
                         note: data.message || 'Transaksi berhasil diproses oleh server.'
                     });
+                    // Sinkron otomatis: masukkan juga transaksi PPOB yang sukses ke keranjang belanja (1 nota)
+                    cart.push({
+                        id: trxId,
+                        code: dp.code,
+                        name: `[PPOB] ${dp.name} (${target})`,
+                        target,
+                        price: Number(dp.sellPrice || 0),
+                        costPrice: Number(dp.basePrice || 0),
+                        qty: 1,
+                        type: 'digital',
+                        alreadyPaid: true
+                    });
                     saveDB();
                     renderPage();
-                    showToast(data.message || `Transaksi ${dp.name} ke ${target} berhasil dikirim ke server!`, 'success');
+                    showToast(data.message || `Transaksi ${dp.name} sukses & masuk ke keranjang/struk!`, 'success');
+                    // Langsung tampilkan struk / bukti sukses PPOB
+                    openDigitalReceiptModal(trxId);
                 } else {
                     const errMsg = (data && data.message) ? String(data.message) : 'Transaksi ditolak oleh server PortalPulsa.';
                     showToast(errMsg, 'error');
@@ -1046,6 +1060,8 @@
             const shift = (db.activeShifts && db.activeShifts[currentUser.id]) || null;
             cart.forEach(item => {
                 if (item.type === 'digital') {
+                    // Cegah duplikasi & double potong saldo jika transaksi PPOB sudah sukses dikirim sebelumnya
+                    if (item.alreadyPaid) return;
                     const liveUser = db.users.find(u => u.id === currentUser.id);
                     if (liveUser && liveUser.role === 'mitra') {
                         liveUser.balance = Math.max(0, Number(liveUser.balance || 0) - Number(item.price || 0));
@@ -1073,8 +1089,9 @@
                     addStockHistory(p.name, 'out', item.qty, 'Penjualan POS', bId);
                 }
             });
+            const newSaleId = 'TRX-' + Date.now().toString().slice(-6);
             db.sales.unshift({
-                id: 'TRX-' + Date.now().toString().slice(-6),
+                id: newSaleId,
                 date: new Date().toLocaleString('id-ID'),
                 branchId: bId,
                 userId: currentUser.id,
@@ -1090,6 +1107,7 @@
             saveDB();
             renderPage();
             showToast('Transaksi gabungan (1 Nota) berhasil disimpan!', 'success');
+            openSaleDetailModal(newSaleId);
         }
 
         function changeActiveBranch(val) {
@@ -2251,12 +2269,14 @@
 
             const reportTitlesMap = {
                 penjualan: 'Penjualan',
-                arasseopay: 'Riwayat ArasseoPay',
+                arasseopay: 'Riwayat Saldo (ArasseoPay)',
                 saldo_kasir: 'Riwayat Saldo Kasir',
                 terlaris: 'Produk Terlaris',
                 stok_menipis: 'Stok Menipis',
-                tutup_kasir: 'Riwayat Tutup Kasir',
-                saldo_mutasi: 'Riwayat Saldo & Mutasi',
+                tutup_kasir: 'Riwayat Buka/Tutup Kasir',
+                saldo_mutasi: 'Mutasi Kas Kasir',
+                omzet: 'Laporan Omzet',
+                laba_rugi: 'Laba/Rugi',
                 omzet_laba: 'Omzet & Laba Rugi',
                 aset: 'Laporan Aset'
             };
@@ -2264,98 +2284,31 @@
             const toolbarHtml = renderReportToolbar(curTitle);
             let bodyHtml = '';
 
-            // ---------- 0A. RIWAYAT PENGGUNAAN ARASSEOPAY ----------
-            if (reportSubTab === 'arasseopay') {
-                const visibleDeposits = (currentUser.role === 'admin'
-                    ? (db.deposits || [])
-                    : currentUser.role === 'mitra'
-                    ? (db.deposits || []).filter(d => d.userId === currentUser.id)
-                    : []
-                ).filter(d => isInReportDateRange(d.date));
-                const totalDepApproved = visibleDeposits.filter(d => d.status === 'approved').reduce((s, x) => s + Number(x.netAmount || x.totalAmount || 0), 0);
-                const liveBal = currentUser.role === 'admin'
-                    ? Number(db.apiConfig.serverBalance || 0)
-                    : Number((db.users.find(u => u.id === currentUser.id) || {}).balance || 0);
+            // Daftar Sub-Sidebar Laporan (8 menu utama yang dipisah)
+            const reportSubMenus = [
+                { id: 'terlaris', label: '1. Produk Terlaris', icon: 'trending-up' },
+                { id: 'stok_menipis', label: '2. Stok Menipis', icon: 'alert-triangle' },
+                { id: 'tutup_kasir', label: '3. Riwayat Buka/Tutup Kasir', icon: 'clock' },
+                { id: 'arasseopay', label: '4. Riwayat Saldo', icon: 'wallet' },
+                { id: 'saldo_mutasi', label: '5. Mutasi Kas Kasir', icon: 'arrow-left-right' },
+                { id: 'omzet', label: '6. Laporan Omzet', icon: 'bar-chart-3' },
+                { id: 'laba_rugi', label: '7. Laba/Rugi', icon: 'calculator' },
+                { id: 'aset', label: '8. Laporan Aset', icon: 'boxes' },
+                { id: 'penjualan', label: 'Transaksi POS & PPOB', icon: 'receipt' }
+            ];
+            const subSidebarHtml = `
+                <aside class="lg:w-64 shrink-0 bg-white rounded-3xl border border-slate-200 p-3 h-fit lg:sticky lg:top-20 space-y-1">
+                    <div class="px-3 py-2 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Sub Menu Laporan</div>
+                    ${reportSubMenus.map(m => `
+                        <button onclick="reportSubTab='${m.id}'; renderPage()" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-bold transition ${reportSubTab === m.id ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}">
+                            <i data-lucide="${m.icon}" class="w-4 h-4 shrink-0"></i>
+                            <span class="truncate">${m.label}</span>
+                        </button>
+                    `).join('')}
+                </aside>
+            `;
 
-                bodyHtml = `
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div class="bg-white p-5 rounded-3xl border border-slate-200">
-                            <div class="text-xs text-slate-500 font-bold">Sisa Saldo ArasseoPay</div>
-                            <div class="text-2xl font-extrabold text-indigo-600 mt-1">${rupiah(liveBal)}</div>
-                        </div>
-                        <div class="bg-white p-5 rounded-3xl border border-slate-200">
-                            <div class="text-xs text-slate-500 font-bold">Total Deposit Masuk (Disetujui)</div>
-                            <div class="text-2xl font-extrabold text-emerald-600 mt-1">${rupiah(totalDepApproved)}</div>
-                        </div>
-                        <div class="bg-white p-5 rounded-3xl border border-slate-200">
-                            <div class="text-xs text-slate-500 font-bold">Total Pemakaian ArasseoPay (PPOB)</div>
-                            <div class="text-2xl font-extrabold text-rose-600 mt-1">${rupiah(totalDigital)}</div>
-                        </div>
-                    </div>
-
-                    <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
-                        <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Riwayat Penggunaan ArasseoPay (Transaksi Digital / PPOB)</div>
-                        <table class="w-full text-left text-xs">
-                            <thead class="bg-slate-50 text-slate-500 uppercase">
-                                <tr>
-                                    <th class="p-4">ID / Tanggal</th>
-                                    <th class="p-4">Produk</th>
-                                    <th class="p-4">Tujuan</th>
-                                    <th class="p-4">Pengguna</th>
-                                    <th class="p-4">Status</th>
-                                    <th class="p-4 text-right">Nominal</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100">
-                                ${visibleDigital.length === 0 ? `<tr><td colspan="6" class="p-6 text-center text-slate-400">Belum ada riwayat penggunaan ArasseoPay.</td></tr>` : visibleDigital.map(d => `
-                                    <tr>
-                                        <td class="p-4">
-                                            <div class="font-extrabold text-slate-800">${d.id}</div>
-                                            <div class="text-[10px] text-slate-400">${d.date}</div>
-                                        </td>
-                                        <td class="p-4 font-bold text-slate-800">${d.name} <span class="text-[10px] text-indigo-600">(${d.code})</span></td>
-                                        <td class="p-4 font-mono font-bold text-slate-700">${d.target}</td>
-                                        <td class="p-4">${d.userName || '-'}</td>
-                                        <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700">${d.status || 'SUKSES'}</span></td>
-                                        <td class="p-4 text-right font-extrabold text-rose-600">-${rupiah(d.price)}</td>
-                                    </tr>
-                                `).join('')}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    ${currentUser.role !== 'kasir' ? `
-                    <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
-                        <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Riwayat Deposit ArasseoPay</div>
-                        <table class="w-full text-left text-xs">
-                            <thead class="bg-slate-50 text-slate-500 uppercase">
-                                <tr>
-                                    <th class="p-4">ID / Tanggal</th>
-                                    <th class="p-4">Akun</th>
-                                    <th class="p-4">Tujuan Transfer</th>
-                                    <th class="p-4">Status</th>
-                                    <th class="p-4 text-right">Nominal Masuk</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100">
-                                ${visibleDeposits.length === 0 ? `<tr><td colspan="5" class="p-6 text-center text-slate-400">Belum ada riwayat deposit ArasseoPay.</td></tr>` : visibleDeposits.map(d => `
-                                    <tr>
-                                        <td class="p-4">
-                                            <div class="font-extrabold text-slate-800">${d.id}</div>
-                                            <div class="text-[10px] text-slate-400">${d.date}</div>
-                                        </td>
-                                        <td class="p-4 font-bold">${d.userName || '-'}</td>
-                                        <td class="p-4">${d.bankName}</td>
-                                        <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${d.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : d.status === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}">${d.status}</span></td>
-                                        <td class="p-4 text-right font-extrabold text-emerald-600">+${rupiah(d.netAmount || d.totalAmount)}</td>
-                                    </tr>
-                                `).join('')}
-                            </tbody>
-                        </table>
-                    </div>
-                    ` : ''}
-                `;
-            } else if (reportSubTab === 'saldo_kasir') {
+            if (reportSubTab === 'saldo_kasir') {
                 const cashSalesList = activeSales.filter(s => s.method === 'Tunai');
                 const totalCashSales = cashSalesList.reduce((s, x) => s + Number(x.total || 0), 0);
                 const totalIn = visibleMutations.filter(m => m.type === 'in').reduce((s, x) => s + Number(x.amount || 0), 0);
@@ -2542,48 +2495,55 @@
                         </table>
                     </div>
                 `;
-            } else if (reportSubTab === 'saldo_mutasi') {
-                const totalIn = visibleMutations.filter(m => m.type === 'in').reduce((s, x) => s + Number(x.amount || 0), 0);
-                const totalOut = visibleMutations.filter(m => m.type === 'out').reduce((s, x) => s + Number(x.amount || 0), 0);
+            } else if (reportSubTab === 'omzet') {
+                const cashOmzet = activeSales.filter(s => s.method === 'Tunai').reduce((s, x) => s + Number(x.total || 0), 0);
+                const nonCashOmzet = activeSales.filter(s => s.method !== 'Tunai').reduce((s, x) => s + Number(x.total || 0), 0);
+                const totalAllOmzet = totalOmzet + totalDigital;
+
                 bodyHtml = `
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         <div class="bg-white p-5 rounded-3xl border border-slate-200">
-                            <div class="text-xs text-slate-500 font-bold">Total Kas Masuk Manual</div>
-                            <div class="text-2xl font-extrabold text-emerald-600 mt-1">${rupiah(totalIn)}</div>
+                            <div class="text-xs text-slate-500 font-bold">Total Omzet Gabungan</div>
+                            <div class="text-2xl font-extrabold text-indigo-600 mt-1">${rupiah(totalAllOmzet)}</div>
                         </div>
                         <div class="bg-white p-5 rounded-3xl border border-slate-200">
-                            <div class="text-xs text-slate-500 font-bold">Total Kas Keluar Manual</div>
-                            <div class="text-2xl font-extrabold text-rose-600 mt-1">${rupiah(totalOut)}</div>
+                            <div class="text-xs text-slate-500 font-bold">Omzet Produk Toko (POS)</div>
+                            <div class="text-2xl font-extrabold text-slate-800 mt-1">${rupiah(totalOmzet)}</div>
+                        </div>
+                        <div class="bg-white p-5 rounded-3xl border border-slate-200">
+                            <div class="text-xs text-slate-500 font-bold">Omzet Produk Digital (PPOB)</div>
+                            <div class="text-2xl font-extrabold text-emerald-600 mt-1">${rupiah(totalDigital)}</div>
+                        </div>
+                        <div class="bg-white p-5 rounded-3xl border border-slate-200">
+                            <div class="text-xs text-slate-500 font-bold">Tunai / Non-Tunai (POS)</div>
+                            <div class="text-sm font-extrabold text-slate-700 mt-2">${rupiah(cashOmzet)} / ${rupiah(nonCashOmzet)}</div>
                         </div>
                     </div>
                     <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
-                        <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Riwayat Saldo & Mutasi Kas Laci</div>
+                        <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Rincian Transaksi Omzet (${activeSales.length} POS)</div>
                         <table class="w-full text-left text-xs">
                             <thead class="bg-slate-50 text-slate-500 uppercase">
                                 <tr>
-                                    <th class="p-4">Tanggal / Petugas</th>
-                                    <th class="p-4">Jenis</th>
-                                    <th class="p-4">Keterangan</th>
-                                    <th class="p-4 text-right">Nominal</th>
+                                    <th class="p-4">ID / Tanggal</th>
+                                    <th class="p-4">Kasir</th>
+                                    <th class="p-4">Metode</th>
+                                    <th class="p-4 text-right">Omzet</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
-                                ${visibleMutations.length === 0 ? `<tr><td colspan="4" class="p-6 text-center text-slate-400">Belum ada mutasi kas manual.</td></tr>` : visibleMutations.map(m => `
+                                ${activeSales.length === 0 ? `<tr><td colspan="4" class="p-6 text-center text-slate-400">Belum ada data omzet.</td></tr>` : activeSales.map(s => `
                                     <tr>
-                                        <td class="p-4">
-                                            <div class="font-bold text-slate-800">${m.userName || '-'}</div>
-                                            <div class="text-[10px] text-slate-400">${m.date}</div>
-                                        </td>
-                                        <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${m.type === 'in' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${m.type === 'in' ? 'MASUK' : 'KELUAR'}</span></td>
-                                        <td class="p-4 text-slate-700">${m.note || '-'}</td>
-                                        <td class="p-4 text-right font-extrabold ${m.type === 'in' ? 'text-emerald-600' : 'text-rose-600'}">${m.type === 'in' ? '+' : '-'}${rupiah(m.amount)}</td>
+                                        <td class="p-4"><div class="font-extrabold text-slate-800">${s.id}</div><div class="text-[10px] text-slate-400">${s.date}</div></td>
+                                        <td class="p-4 font-bold">${s.userName || '-'}</td>
+                                        <td class="p-4">${s.method}</td>
+                                        <td class="p-4 text-right font-extrabold text-indigo-600">${rupiah(s.total)}</td>
                                     </tr>
                                 `).join('')}
                             </tbody>
                         </table>
                     </div>
                 `;
-            } else if (reportSubTab === 'omzet_laba') {
+            } else if (reportSubTab === 'laba_rugi' || reportSubTab === 'omzet_laba') {
                 let totalHPP = 0;
                 activeSales.forEach(s => {
                     (s.items || []).forEach(it => {
@@ -2594,12 +2554,13 @@
                 });
                 const labaKotor = totalOmzet - totalHPP;
                 const expManual = visibleMutations.filter(m => m.type === 'out').reduce((s, x) => s + Number(x.amount || 0), 0);
-                const labaBersih = labaKotor - expManual;
+                const incManual = visibleMutations.filter(m => m.type === 'in').reduce((s, x) => s + Number(x.amount || 0), 0);
+                const labaBersih = labaKotor + incManual - expManual;
 
                 bodyHtml = `
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         <div class="bg-white p-5 rounded-3xl border border-slate-200">
-                            <div class="text-xs text-slate-500 font-bold">Total Omzet Toko</div>
+                            <div class="text-xs text-slate-500 font-bold">Total Pendapatan (Omzet)</div>
                             <div class="text-2xl font-extrabold text-indigo-600 mt-1">${rupiah(totalOmzet)}</div>
                         </div>
                         <div class="bg-white p-5 rounded-3xl border border-slate-200">
@@ -2616,9 +2577,10 @@
                         </div>
                     </div>
                     <div class="bg-white p-5 rounded-3xl border border-slate-200 text-xs space-y-2">
-                        <div class="font-extrabold text-sm text-slate-800 mb-2">Ringkasan Laba / Rugi</div>
+                        <div class="font-extrabold text-sm text-slate-800 mb-2">Rincian Laba / Rugi</div>
                         <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Omzet Penjualan Produk Toko</span><b class="text-indigo-600">${rupiah(totalOmzet)}</b></div>
                         <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Dikurangi: HPP / Harga Modal Terjual</span><b class="text-rose-600">-${rupiah(totalHPP)}</b></div>
+                        <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Ditambah: Pemasukan Kas Manual</span><b class="text-emerald-600">+${rupiah(incManual)}</b></div>
                         <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Dikurangi: Pengeluaran Kas Manual</span><b class="text-rose-600">-${rupiah(expManual)}</b></div>
                         <div class="flex justify-between py-2 text-sm font-extrabold"><span>Estimasi Laba Bersih</span><span class="${labaBersih >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${rupiah(labaBersih)}</span></div>
                     </div>
@@ -2787,7 +2749,15 @@
                 </div>
             `;
             }
-            return `${toolbarHtml}<div id="reportExportArea" class="space-y-5">${bodyHtml}</div>`;
+            return `
+                <div class="flex flex-col lg:flex-row gap-5 items-start">
+                    ${subSidebarHtml}
+                    <div class="flex-1 min-w-0 w-full space-y-5">
+                        ${toolbarHtml}
+                        <div id="reportExportArea" class="space-y-5">${bodyHtml}</div>
+                    </div>
+                </div>
+            `;
         }
 
         function openDigitalReceiptModal(txId) {
@@ -3059,176 +3029,13 @@
             } else {
                 db.activeShifts[currentUser.id].openingCash = val;
             }
-            saveDB();
-            closeModal();
-            renderPage();
-            showToast(`Modal awal laci diperbarui: ${rupiah(val)}`, 'success');
-        }
-
-        function confirmCloseCashier(e, openCash, cashSales, expectedCash, mutIn = 0, mutOut = 0) {
-            e.preventDefault();
-            const actualCash = Number(document.getElementById('actualCashInput').value || 0);
-            const diff = actualCash - expectedCash;
-            const shift = (db.activeShifts && db.activeShifts[currentUser.id]) || {};
-            db.cashShifts = db.cashShifts || [];
-            db.cashShifts.unshift({
-                id: shift.id || 'SHF-' + Date.now().toString().slice(-6),
-                userId: currentUser.id,
-                userName: currentUser.name,
-                branchId: currentUser.branchId,
-                openedAt: shift.openedAt || '-',
-                closedAt: new Date().toLocaleString('id-ID'),
-                openingCash: openCash,
-                cashSales,
-                mutIn,
-                mutOut,
-                expectedCash,
-                actualCash,
-                diff
-            });
-            if (db.activeShifts) delete db.activeShifts[currentUser.id];
-            saveDB();
-            closeModal();
-            showToast('Kasir ditutup & laporan saldo laci tersimpan!', 'success');
-            handleLogout();
-        }
-
-        // ======================== 8B. SALDO KASIR & MUTASI MANUAL ========================
-        function renderCashHistory() {
-            const shift = (db.activeShifts && db.activeShifts[currentUser.id]) || null;
-            const openCash = shift ? Number(shift.openingCash || 0) : 0;
-            const cashSales = (db.sales || [])
-                .filter(s => s.userId === currentUser.id && s.status !== 'cancelled' && s.method === 'Tunai' && (!shift || !s.shiftId || s.shiftId === shift.id))
-                .reduce((sum, x) => sum + Number(x.total || 0), 0);
-            const mutInShift = (db.cashMutations || [])
-                .filter(m => m.userId === currentUser.id && m.type === 'in' && (!shift || !m.shiftId || m.shiftId === shift.id))
-                .reduce((sum, x) => sum + Number(x.amount || 0), 0);
-            const mutOutShift = (db.cashMutations || [])
-                .filter(m => m.userId === currentUser.id && m.type === 'out' && (!shift || !m.shiftId || m.shiftId === shift.id))
-                .reduce((sum, x) => sum + Number(x.amount || 0), 0);
-            const expectedCash = openCash + cashSales + mutInShift - mutOutShift;
-
-            const myCashierIds = db.users
-                .filter(u => u.role === 'kasir' && u.ownerId === currentUser.id)
-                .map(u => u.id);
-
-            const mutations = currentUser.role === 'admin'
-                ? (db.cashMutations || [])
-                : currentUser.role === 'mitra'
-                ? (db.cashMutations || []).filter(m => m.userId === currentUser.id || myCashierIds.includes(m.userId))
-                : (db.cashMutations || []).filter(m => m.userId === currentUser.id);
-
-            const shifts = currentUser.role === 'admin'
-                ? (db.cashShifts || [])
-                : currentUser.role === 'mitra'
-                ? (db.cashShifts || []).filter(s => s.userId === currentUser.id || myCashierIds.includes(s.userId))
-                : (db.cashShifts || []).filter(s => s.userId === currentUser.id);
-
-            const totalIn = mutations.filter(m => m.type === 'in').reduce((sum, x) => sum + Number(x.amount || 0), 0);
-            const totalOut = mutations.filter(m => m.type === 'out').reduce((sum, x) => sum + Number(x.amount || 0), 0);
-
             return `
-                ${currentUser.role === 'kasir' ? `
-                <div class="bg-gradient-to-r from-emerald-600 to-teal-600 rounded-3xl p-5 text-white flex flex-wrap items-center justify-between gap-4 shadow-lg shadow-emerald-200">
-                    <div class="space-y-1">
-                        <div class="text-xs text-emerald-100 font-semibold">Saldo Laci Kasir (Shift Aktif)</div>
-                        <div class="text-3xl font-extrabold">${rupiah(expectedCash)}</div>
-                        <div class="text-[11px] text-emerald-100 flex flex-wrap gap-3">
-                            <span>Modal Awal: <b>${rupiah(openCash)}</b></span>
-                            <span>Penjualan Tunai: <b>${rupiah(cashSales)}</b></span>
-                            ${mutInShift > 0 ? `<span>Kas Masuk: <b>+${rupiah(mutInShift)}</b></span>` : ''}
-                            ${mutOutShift > 0 ? `<span>Kas Keluar: <b>-${rupiah(mutOutShift)}</b></span>` : ''}
-                        </div>
+                <div class="flex flex-col lg:flex-row gap-5 items-start">
+                    ${subSidebarHtml}
+                    <div class="flex-1 min-w-0 w-full space-y-5">
+                        ${toolbarHtml}
+                        <div id="reportExportArea" class="space-y-5">${bodyHtml}</div>
                     </div>
-                    <button onclick="openSetModalAwal()" class="px-4 py-2.5 rounded-xl bg-white text-emerald-700 font-extrabold text-xs hover:bg-emerald-50">Atur Modal Awal</button>
-                </div>
-                ` : ''}
-
-                <div class="bg-white p-5 rounded-3xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <div class="font-extrabold text-sm text-slate-800">Riwayat Saldo & Mutasi Kas Laci</div>
-                        <div class="text-xs text-slate-500">Catat pemasukan/pengeluaran manual di laci kasir lengkap dengan keterangannya.</div>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <button onclick="openCashMutationModal('in')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">+ Pemasukan Manual</button>
-                        <button onclick="openCashMutationModal('out')" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold">- Pengeluaran Manual</button>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div class="bg-white p-5 rounded-3xl border border-slate-200">
-                        <div class="text-xs text-slate-500 font-bold">Total Pemasukan Manual</div>
-                        <div class="text-2xl font-extrabold text-emerald-600 mt-1">${rupiah(totalIn)}</div>
-                    </div>
-                    <div class="bg-white p-5 rounded-3xl border border-slate-200">
-                        <div class="text-xs text-slate-500 font-bold">Total Pengeluaran Manual</div>
-                        <div class="text-2xl font-extrabold text-rose-600 mt-1">${rupiah(totalOut)}</div>
-                    </div>
-                    <div class="bg-white p-5 rounded-3xl border border-slate-200">
-                        <div class="text-xs text-slate-500 font-bold">Jumlah Tutup Kasir (Shift)</div>
-                        <div class="text-2xl font-extrabold text-slate-800 mt-1">${shifts.length}</div>
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
-                    <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Riwayat Pemasukan & Pengeluaran Manual</div>
-                    <table class="w-full text-left text-xs">
-                        <thead class="bg-slate-50 text-slate-500 uppercase">
-                            <tr>
-                                <th class="p-4">Tanggal / Kasir</th>
-                                <th class="p-4">Jenis</th>
-                                <th class="p-4">Keterangan</th>
-                                <th class="p-4 text-right">Nominal</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            ${mutations.length === 0 ? `<tr><td colspan="4" class="p-6 text-center text-slate-400">Belum ada pemasukan atau pengeluaran manual.</td></tr>` : mutations.map(m => `
-                                <tr>
-                                    <td class="p-4">
-                                        <div class="font-bold text-slate-800">${m.userName || '-'}</div>
-                                        <div class="text-[10px] text-slate-400">${m.date}</div>
-                                    </td>
-                                    <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${m.type === 'in' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${m.type === 'in' ? 'MASUK' : 'KELUAR'}</span></td>
-                                    <td class="p-4 text-slate-700">${m.note || '-'}</td>
-                                    <td class="p-4 text-right font-extrabold ${m.type === 'in' ? 'text-emerald-600' : 'text-rose-600'}">${m.type === 'in' ? '+' : '-'}${rupiah(m.amount)}</td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
-                    <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Riwayat Laporan Tutup Kasir (${shifts.length})</div>
-                    <table class="w-full text-left text-xs">
-                        <thead class="bg-slate-50 text-slate-500 uppercase">
-                            <tr>
-                                <th class="p-4">Shift</th>
-                                <th class="p-4">Waktu Buka</th>
-                                <th class="p-4">Waktu Tutup</th>
-                                <th class="p-4">Kasir</th>
-                                <th class="p-4">Modal Awal</th>
-                                <th class="p-4">Penjualan Tunai</th>
-                                <th class="p-4">Uang Fisik</th>
-                                <th class="p-4 text-right">Selisih</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            ${shifts.length === 0 ? `<tr><td colspan="8" class="p-6 text-center text-slate-400">Belum ada riwayat tutup kasir.</td></tr>` : shifts.map(s => `
-                                <tr>
-                                    <td class="p-4 font-extrabold text-slate-800">${s.id}</td>
-                                    <td class="p-4 text-[11px] text-emerald-700 font-semibold">${s.openedAt || '-'}</td>
-                                    <td class="p-4 text-[11px] text-slate-500 font-semibold">${s.closedAt || '-'}</td>
-                                    <td class="p-4 font-bold">${s.userName || '-'}</td>
-                                    <td class="p-4">${rupiah(s.openingCash)}</td>
-                                    <td class="p-4 text-emerald-600 font-bold">${rupiah(s.cashSales)}</td>
-                                    <td class="p-4 font-extrabold">${rupiah(s.actualCash)}</td>
-                                    <td class="p-4 text-right font-extrabold ${s.diff === 0 ? 'text-emerald-600' : (s.diff > 0 ? 'text-indigo-600' : 'text-rose-600')}">
-                                        ${s.diff === 0 ? 'Pas (Rp 0)' : rupiah(s.diff)}
-                                    </td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
                 </div>
             `;
         }
