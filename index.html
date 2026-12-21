@@ -12,6 +12,17 @@
         body { font-family: 'Inter', sans-serif; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        #appShell.desktop-mode {
+            min-width: 1024px;
+            overflow-x: auto;
+        }
+        #appShell.desktop-mode #sidebar {
+            position: sticky !important;
+            transform: translateX(0) !important;
+        }
+        #appShell.desktop-mode #sidebarOverlay {
+            display: none !important;
+        }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased">
@@ -30,9 +41,9 @@
             <div class="p-7">
                 <!-- FORM LOGIN -->
                 <form id="loginForm" action="javascript:void(0);" onsubmit="handleLogin(event)" class="space-y-4">
-                    <div class="flex justify-between gap-2">
-                        <button onclick="copyStoreCatalogText()" class="px-3 py-1.5 rounded-xl bg-white text-indigo-700 font-extrabold text-[11px]">Salin Teks WA</button>
-                        <button onclick="downloadStandaloneStoreHTML()" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-white font-extrabold text-[11px]">Unduh HTML Toko</button>
+                    <div>
+                        <h2 class="text-lg font-extrabold text-slate-800">Masuk ke Sistem</h2>
+                        <p class="text-xs text-slate-500">Masukkan username dan password akun Anda.</p>
                     </div>
                     <div>
                         <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Username</label>
@@ -95,7 +106,7 @@
         <div id="sidebarOverlay" onclick="toggleSidebar(false)" class="fixed inset-0 bg-slate-900/40 z-30 hidden lg:hidden"></div>
 
         <!-- Sidebar -->
-        <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+        <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
             <div class="p-4 border-b border-slate-100 flex items-center justify-between">
                 <div class="flex items-center gap-3">
                     <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow">
@@ -132,22 +143,22 @@
         <!-- Konten Utama -->
         <div class="flex-1 flex flex-col min-w-0">
             <!-- Topbar -->
-            <header class="sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-3">
+            <header class="sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-slate-200 px-3 sm:px-5 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
-                    <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-xl hover:bg-slate-100 text-slate-600">
+                    <button onclick="toggleSidebar(true)" aria-label="Buka Menu" class="lg:hidden p-2.5 mr-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 shrink-0 transition">
                         <i data-lucide="menu" class="w-5 h-5"></i>
                     </button>
                     <h2 id="pageTitle" class="text-base sm:text-lg font-extrabold text-slate-800 truncate">Kasir (POS)</h2>
                 </div>
 
-                <div class="flex items-center gap-2 shrink-0">
+                <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0 w-full sm:w-auto justify-end pt-1 sm:pt-0 border-t border-slate-100 sm:border-t-0">
                     <div id="mitraFilterWrap" class="relative hidden items-center">
                         <i data-lucide="users" class="w-3.5 h-3.5 text-violet-600 absolute left-3 pointer-events-none"></i>
-                        <select id="mitraSelect" onchange="changeActiveMitra(this.value)" class="pl-8 pr-7 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-[150px] sm:max-w-[180px] truncate"></select>
+                        <select id="mitraSelect" onchange="changeActiveMitra(this.value)" class="pl-8 pr-7 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-[140px] sm:max-w-[180px] truncate"></select>
                     </div>
                     <div class="relative flex items-center">
                         <i data-lucide="map-pin" class="w-3.5 h-3.5 text-indigo-600 absolute left-3 pointer-events-none"></i>
-                        <select id="branchSelect" onchange="changeActiveBranch(this.value)" class="pl-8 pr-7 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-[160px] sm:max-w-[200px] truncate"></select>
+                        <select id="branchSelect" onchange="changeActiveBranch(this.value)" class="pl-8 pr-7 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-[140px] sm:max-w-[200px] truncate"></select>
                     </div>
                     <button id="notifBellBtn" onclick="openNotifModal(false)" class="relative p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hidden">
                         <i data-lucide="bell" class="w-4 h-4"></i>
@@ -318,6 +329,7 @@
         let manageDigSort = 'code_asc';
         let reportStartDate = '';
         let reportEndDate = '';
+        let reportPeriod = 'harian';
         let viewMode = localStorage.getItem('kasirpro_view_mode') || 'auto';
         let showPasswords = {};
         let showPins = {};
@@ -327,6 +339,7 @@
         function applyViewMode() {
             const shell = document.getElementById('appShell');
             const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebarOverlay');
             const main = document.getElementById('mainContent');
             const btnDesktop = document.getElementById('viewModeDesktopBtn');
             const btnMobile = document.getElementById('viewModeMobileBtn');
@@ -344,15 +357,22 @@
             if (!shell || !sidebar || !main) return;
 
             shell.classList.toggle('mobile-mode', isMobileMode);
-            sidebar.classList.toggle('lg:sticky', !isMobileMode);
-            sidebar.classList.toggle('lg:translate-x-0', !isMobileMode);
-            sidebar.classList.toggle('fixed', isMobileMode);
-            sidebar.classList.toggle('-translate-x-full', isMobileMode);
+            shell.classList.toggle('desktop-mode', isDesktopMode);
 
-            if (isMobileMode) {
+            if (isDesktopMode) {
+                if (overlay) overlay.classList.add('hidden');
+                sidebar.classList.remove('fixed', '-translate-x-full');
+                sidebar.classList.add('sticky', 'translate-x-0');
+                main.classList.remove('max-w-[430px]', 'border-x', 'border-slate-200', 'bg-slate-50/70');
+                main.classList.add('max-w-7xl');
+            } else if (isMobileMode) {
+                sidebar.classList.remove('lg:sticky', 'lg:translate-x-0', 'sticky', 'translate-x-0');
+                sidebar.classList.add('fixed', '-translate-x-full');
                 main.classList.remove('max-w-7xl');
                 main.classList.add('max-w-[430px]', 'border-x', 'border-slate-200', 'bg-slate-50/70');
             } else {
+                sidebar.classList.remove('sticky', 'translate-x-0');
+                sidebar.classList.add('fixed', '-translate-x-full', 'lg:sticky', 'lg:translate-x-0');
                 main.classList.remove('max-w-[430px]', 'border-x', 'border-slate-200', 'bg-slate-50/70');
                 main.classList.add('max-w-7xl');
             }
@@ -366,7 +386,7 @@
             renderPage();
             showToast(
                 viewMode === 'mobile' ? 'Mode HP aktif (layout ringkas & floating bar).' :
-                viewMode === 'desktop' ? 'Mode Desktop aktif (panel penuh tanpa tumpang tindih).' :
+                viewMode === 'desktop' ? 'Mode Desktop aktif (layout penuh 1024px+).' :
                 'Mode Otomatis aktif (menyesuaikan layar).',
                 'info'
             );
@@ -1090,7 +1110,6 @@
                     if (neededQty <= 0 || totalAvailable < neededQty) {
                         return showToast(`Checkout dibatalkan: stok "${p.name}" kosong atau tidak mencukupi (tersisa ${totalAvailable}).`, 'error');
                     }
-                    // Distribusikan pengurangan stok dari cabang yang memiliki stok
                     let remaining = neededQty;
                     const allocations = [];
                     for (const bid of candidateIds) {
@@ -1259,8 +1278,11 @@
 
             return `
                 ${arasseoCard}
-                <div class="bg-white p-3 rounded-3xl border border-slate-200">
-                    <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                <div class="bg-white p-2.5 sm:p-3 rounded-3xl border border-slate-200 flex items-center gap-2">
+                    <button type="button" onclick="scrollHorizontalRow('digitalCatScroll', -260)" aria-label="Geser Kiri" class="p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 text-slate-600 shrink-0 transition">
+                        <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                    </button>
+                    <div id="digitalCatScroll" class="flex-1 flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth pb-0.5">
                         ${DIGITAL_CATEGORIES.map(c => `
                             <button onclick="selectedDigitalCat='${c.id}'; digitalSearch=''; renderPage()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl border text-left whitespace-nowrap shrink-0 transition ${selectedDigitalCat === c.id && !q ? 'bg-indigo-600 text-white border-indigo-600 shadow' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-400'}">
                                 <i data-lucide="${c.icon}" class="w-4 h-4 shrink-0"></i>
@@ -1268,6 +1290,9 @@
                             </button>
                         `).join('')}
                     </div>
+                    <button type="button" onclick="scrollHorizontalRow('digitalCatScroll', 260)" aria-label="Geser Kanan" class="p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 text-slate-600 shrink-0 transition">
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
                 </div>
 
                 <div class="bg-white p-5 rounded-3xl border border-slate-200 space-y-4">
@@ -2392,7 +2417,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="text-xs text-slate-500">Total Produk Digital: <b class="text-slate-800">${(db.digitalProducts || []).length}</b> (Ditampilkan: ${list.length})</div>
                     <div class="flex flex-wrap gap-2">
-                        <button type="button" onclick="openPullApiH2HModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5">
+                        <button type="button" onclick="pullDigitalFromApiH2H()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5">
                             <i data-lucide="download-cloud" class="w-3.5 h-3.5"></i> Tarik Data API H2H
                         </button>
                         <button type="button" onclick="autoCategorizeAll()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">Rapikan Kategori</button>
@@ -2451,33 +2476,15 @@
         }
 
         function openPullApiH2HModal() {
-            const cfg = db.apiConfig || {};
-            openModal('Tarik Data Produk API H2H', `
-                <form onsubmit="pullDigitalFromApiH2H(event)" class="space-y-3 text-xs">
-                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                        <div class="font-bold text-slate-700">Proxy URL: <span class="font-mono text-indigo-600">${cfg.proxyUrl || '-'}</span></div>
-                        <div class="text-slate-500">Markup Global saat ini: <b>${rupiah(cfg.globalMarkup || 0)}</b></div>
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-600 mb-1">Kode / Grup Inquiry</label>
-                        <input id="h2hInquiryCode" type="text" value="PULSA" required class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm uppercase">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-600 mb-1">Markup Tambahan (Rp)</label>
-                        <input id="h2hMarkup" type="number" value="${Number(cfg.globalMarkup || 500)}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
-                    </div>
-                    <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs">Tarik & Sinkronkan Sekarang</button>
-                </form>
-            `);
+            pullDigitalFromApiH2H();
         }
 
-        async function pullDigitalFromApiH2H(e) {
-            e.preventDefault();
+        async function pullDigitalFromApiH2H() {
             const cfg = db.apiConfig || {};
             if (!cfg.proxyUrl) return showToast('Isi URL Proxy Hosting di Pengaturan API H2H terlebih dahulu!', 'error');
-            const code = (document.getElementById('h2hInquiryCode').value || 'PULSA').trim().toUpperCase();
-            const markup = Number(document.getElementById('h2hMarkup').value || 0);
-            showToast('Menarik daftar produk dari API H2H...', 'info');
+            if (!cfg.userId || !cfg.key || !cfg.secret) return showToast('Lengkapi User ID, API Key, dan API Secret di Pengaturan API H2H!', 'error');
+            const markup = Number(cfg.globalMarkup || 0);
+            showToast('Menarik keseluruhan data produk dari API H2H...', 'info');
             try {
                 const res = await fetch(cfg.proxyUrl, {
                     method: 'POST',
@@ -2486,7 +2493,7 @@
                         userId: cfg.userId,
                         key: cfg.key,
                         secret: cfg.secret,
-                        payload: { inquiry: 'HARGA', code }
+                        payload: { inquiry: 'HARGA', code: 'PULSA' }
                     })
                 });
                 const data = await res.json();
@@ -2494,34 +2501,28 @@
                 if (!items.length) {
                     return showToast((data && data.message) ? String(data.message) : 'Tidak ada daftar produk pada respon API.', 'error');
                 }
-                let imported = 0;
+                const oldMap = new Map((db.digitalProducts || []).map(x => [x.code, x]));
+                const newList = [];
                 items.forEach(item => {
                     const pCode = String(item.code || item.kode || '').trim().toUpperCase();
                     const pName = String(item.description || item.nama || item.name || pCode).trim();
                     const basePrice = Number(item.price || item.harga || item.basePrice || 0);
                     if (!pCode) return;
+                    const prev = oldMap.get(pCode);
                     const sellPrice = basePrice + markup;
-                    const ex = db.digitalProducts.find(x => x.code === pCode);
-                    if (ex) {
-                        ex.name = pName;
-                        ex.basePrice = basePrice;
-                        ex.sellPrice = sellPrice;
-                    } else {
-                        db.digitalProducts.push({
-                            code: pCode,
-                            name: pName,
-                            cat: detectDigitalCategory(pName, pCode),
-                            basePrice,
-                            sellPrice,
-                            visible: true
-                        });
-                    }
-                    imported++;
+                    newList.push({
+                        code: pCode,
+                        name: pName,
+                        cat: detectDigitalCategory(pName, pCode),
+                        basePrice,
+                        sellPrice,
+                        visible: prev ? (prev.visible !== false) : true
+                    });
                 });
+                db.digitalProducts = newList;
                 saveDB();
-                closeModal();
                 renderPage();
-                showToast(`${imported} produk digital berhasil ditarik dari API H2H!`, 'success');
+                showToast(`Sukses menarik & menyinkronkan tepat ${newList.length} produk digital dari API H2H!`, 'success');
             } catch (err) {
                 showToast('Gagal menarik data dari API H2H. Periksa Proxy & CORS.', 'error');
             }
@@ -2650,14 +2651,22 @@
             ];
 
             const subMenuTabs = `
-                <div class="bg-white p-3 rounded-3xl border border-slate-200 space-y-3">
-                    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                        ${reportTabs.map(t => `
-                            <button onclick="reportTab='${t.id}'; renderPage()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition ${reportTab === t.id ? 'bg-indigo-600 text-white shadow' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}">
-                                <i data-lucide="${t.icon}" class="w-3.5 h-3.5"></i>
-                                <span>${t.label}</span>
-                            </button>
-                        `).join('')}
+                <div class="bg-white p-2.5 sm:p-3 rounded-3xl border border-slate-200 space-y-3">
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="scrollHorizontalRow('reportTabsScroll', -260)" aria-label="Geser Kiri" class="p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 text-slate-600 shrink-0 transition">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                        </button>
+                        <div id="reportTabsScroll" class="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth pb-0.5">
+                            ${reportTabs.map(t => `
+                                <button onclick="reportTab='${t.id}'; renderPage()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition ${reportTab === t.id ? 'bg-indigo-600 text-white shadow' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}">
+                                    <i data-lucide="${t.icon}" class="w-3.5 h-3.5"></i>
+                                    <span>${t.label}</span>
+                                </button>
+                            `).join('')}
+                        </div>
+                        <button type="button" onclick="scrollHorizontalRow('reportTabsScroll', 260)" aria-label="Geser Kanan" class="p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 text-slate-600 shrink-0 transition">
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </button>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
                         <div class="flex flex-wrap items-center gap-2 text-[11px]">
@@ -2956,11 +2965,65 @@
 
             if (reportTab === 'omzet') {
                 const totalGabungan = totalOmzetToko + totalOmzetDigital;
-                return subMenuTabs + `
+                const periodFilterBar = `
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="font-bold text-slate-600">Periode Rincian:</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${['harian', 'mingguan', 'bulanan'].map(p => `
+                                <button onclick="reportPeriod='${p}'; renderPage()" class="px-3 py-1.5 rounded-xl font-bold capitalize transition ${reportPeriod === p ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${p}</button>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+                const getGroupKey = (dateStr) => {
+                    const iso = parseIDDateToISO(dateStr);
+                    if (!iso) return 'Lainnya';
+                    if (reportPeriod === 'bulanan') return iso.slice(0, 7);
+                    if (reportPeriod === 'mingguan') {
+                        const d = new Date(iso + 'T00:00:00');
+                        const day = d.getDay() || 7;
+                        d.setDate(d.getDate() + 4 - day);
+                        const yearStart = new Date(d.getFullYear(), 0, 1);
+                        const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+                        return `${d.getFullYear()}-M${String(weekNo).padStart(2, '0')}`;
+                    }
+                    return iso;
+                };
+                const grouped = {};
+                activeSales.forEach(s => {
+                    const k = getGroupKey(s.date);
+                    if (!grouped[k]) grouped[k] = { key: k, toko: 0, ppob: 0, countToko: 0, countPpob: 0 };
+                    grouped[k].toko += Number(s.total || 0);
+                    grouped[k].countToko += 1;
+                });
+                activeDigital.forEach(d => {
+                    const k = getGroupKey(d.date);
+                    if (!grouped[k]) grouped[k] = { key: k, toko: 0, ppob: 0, countToko: 0, countPpob: 0 };
+                    grouped[k].ppob += Number(d.price || 0);
+                    grouped[k].countPpob += 1;
+                });
+                const rows = Object.values(grouped).sort((a, b) => b.key.localeCompare(a.key));
+                return subMenuTabs + periodFilterBar + `
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div class="bg-white p-5 rounded-3xl border border-slate-200"><div class="text-xs text-slate-500 font-bold">Omzet Produk Toko</div><div class="text-2xl font-extrabold text-indigo-600 mt-1">${rupiah(totalOmzetToko)}</div></div>
                         <div class="bg-white p-5 rounded-3xl border border-slate-200"><div class="text-xs text-slate-500 font-bold">Omzet PPOB</div><div class="text-2xl font-extrabold text-emerald-600 mt-1">${rupiah(totalOmzetDigital)}</div></div>
                         <div class="bg-gradient-to-r from-indigo-600 to-violet-600 p-5 rounded-3xl text-white"><div class="text-xs text-indigo-100 font-bold">Total Omzet Gabungan</div><div class="text-2xl font-extrabold mt-1">${rupiah(totalGabungan)}</div></div>
+                    </div>
+                    <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+                        <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Rincian Omzet (${reportPeriod.toUpperCase()})</div>
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 text-slate-500 uppercase"><tr><th class="p-4">Periode</th><th class="p-4 text-right">Omzet Toko</th><th class="p-4 text-right">Omzet PPOB</th><th class="p-4 text-right">Total Omzet</th></tr></thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${rows.length === 0 ? `<tr><td colspan="4" class="p-6 text-center text-slate-400">Belum ada data omzet pada rentang waktu ini.</td></tr>` : rows.map(r => `
+                                    <tr>
+                                        <td class="p-4 font-extrabold text-slate-800">${r.key}</td>
+                                        <td class="p-4 text-right font-semibold text-indigo-600">${rupiah(r.toko)} <span class="text-[10px] text-slate-400">(${r.countToko} trx)</span></td>
+                                        <td class="p-4 text-right font-semibold text-emerald-600">${rupiah(r.ppob)} <span class="text-[10px] text-slate-400">(${r.countPpob} trx)</span></td>
+                                        <td class="p-4 text-right font-extrabold text-slate-800">${rupiah(r.toko + r.ppob)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
                     </div>
                 `;
             }
@@ -2969,30 +3032,338 @@
                 const totalInManual = visibleMutations.filter(m => m.type === 'in').reduce((s, x) => s + Number(x.amount || 0), 0);
                 const totalOutManual = visibleMutations.filter(m => m.type === 'out').reduce((s, x) => s + Number(x.amount || 0), 0);
                 const labaBersih = totalOmzetToko + totalOmzetDigital + totalInManual - totalOutManual;
-                return subMenuTabs + `
+                const periodFilterBar = `
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="font-bold text-slate-600">Periode Rincian:</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${['harian', 'mingguan', 'bulanan'].map(p => `
+                                <button onclick="reportPeriod='${p}'; renderPage()" class="px-3 py-1.5 rounded-xl font-bold capitalize transition ${reportPeriod === p ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${p}</button>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+                const getGroupKey = (dateStr) => {
+                    const iso = parseIDDateToISO(dateStr);
+                    if (!iso) return 'Lainnya';
+                    if (reportPeriod === 'bulanan') return iso.slice(0, 7);
+                    if (reportPeriod === 'mingguan') {
+                        const d = new Date(iso + 'T00:00:00');
+                        const day = d.getDay() || 7;
+                        d.setDate(d.getDate() + 4 - day);
+                        const yearStart = new Date(d.getFullYear(), 0, 1);
+                        const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+                        return `${d.getFullYear()}-M${String(weekNo).padStart(2, '0')}`;
+                    }
+                    return iso;
+                };
+                const grouped = {};
+                const ensure = (k) => { if (!grouped[k]) grouped[k] = { key: k, masuk: 0, keluar: 0 }; return grouped[k]; };
+                activeSales.forEach(s => { ensure(getGroupKey(s.date)).masuk += Number(s.total || 0); });
+                activeDigital.forEach(d => { ensure(getGroupKey(d.date)).masuk += Number(d.price || 0); });
+                visibleMutations.forEach(m => {
+                    const g = ensure(getGroupKey(m.date));
+                    if (m.type === 'in') g.masuk += Number(m.amount || 0);
+                    else g.keluar += Number(m.amount || 0);
+                });
+                const rows = Object.values(grouped).sort((a, b) => b.key.localeCompare(a.key));
+                return subMenuTabs + periodFilterBar + `
                     <div class="bg-white p-6 rounded-3xl border border-slate-200 space-y-3 text-xs">
-                        <div class="font-extrabold text-sm text-slate-800">Laporan Laba / Rugi (Ringkasan)</div>
+                        <div class="font-extrabold text-sm text-slate-800">Ringkasan Laba / Rugi</div>
                         <div class="flex justify-between py-2 border-b border-slate-100"><span>Pendapatan Penjualan Toko</span><b class="text-emerald-600">+${rupiah(totalOmzetToko)}</b></div>
                         <div class="flex justify-between py-2 border-b border-slate-100"><span>Pendapatan PPOB</span><b class="text-emerald-600">+${rupiah(totalOmzetDigital)}</b></div>
                         <div class="flex justify-between py-2 border-b border-slate-100"><span>Pemasukan Kas Manual</span><b class="text-emerald-600">+${rupiah(totalInManual)}</b></div>
                         <div class="flex justify-between py-2 border-b border-slate-100"><span>Pengeluaran Kas Manual</span><b class="text-rose-600">-${rupiah(totalOutManual)}</b></div>
                         <div class="flex justify-between pt-2 text-base font-extrabold"><span>Estimasi Laba Bersih</span><span class="${labaBersih >= 0 ? 'text-indigo-600' : 'text-rose-600'}">${rupiah(labaBersih)}</span></div>
                     </div>
+                    <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+                        <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Rincian Laba / Rugi (${reportPeriod.toUpperCase()})</div>
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 text-slate-500 uppercase"><tr><th class="p-4">Periode</th><th class="p-4 text-right">Total Pendapatan</th><th class="p-4 text-right">Pengeluaran</th><th class="p-4 text-right">Laba / Rugi Bersih</th></tr></thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${rows.length === 0 ? `<tr><td colspan="4" class="p-6 text-center text-slate-400">Belum ada data pada rentang waktu ini.</td></tr>` : rows.map(r => {
+                                    const net = r.masuk - r.keluar;
+                                    return `<tr>
+                                        <td class="p-4 font-extrabold text-slate-800">${r.key}</td>
+                                        <td class="p-4 text-right font-semibold text-emerald-600">+${rupiah(r.masuk)}</td>
+                                        <td class="p-4 text-right font-semibold text-rose-600">-${rupiah(r.keluar)}</td>
+                                        <td class="p-4 text-right font-extrabold ${net >= 0 ? 'text-indigo-600' : 'text-rose-600'}">${net >= 0 ? '+' : ''}${rupiah(net)}</td>
+                                    </tr>`;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
                 `;
             }
 
             if (reportTab === 'aset') {
-                const nilaiStok = visibleProducts.reduce((sum, p) => {
-                    const stok = Object.values(p.stocks || {}).reduce((a, b) => a + Number(b || 0), 0);
-                    return sum + (stok * Number(p.price || 0));
-                }, 0);
-                const saldoArasseo = currentUser.role === 'admin' ? Number(db.apiConfig.serverBalance || 0) : Number((db.users.find(u => u.id === currentUser.id) || {}).balance || 0);
-                const totalAset = nilaiStok + saldoArasseo;
-                return subMenuTabs + `
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div class="bg-white p-5 rounded-3xl border border-slate-200"><div class="text-xs text-slate-500 font-bold">Nilai Aset Stok Produk</div><div class="text-2xl font-extrabold text-indigo-600 mt-1">${rupiah(nilaiStok)}</div></div>
-                        <div class="bg-white p-5 rounded-3xl border border-slate-200"><div class="text-xs text-slate-500 font-bold">Saldo ArasseoPay</div><div class="text-2xl font-extrabold text-emerald-600 mt-1">${rupiah(saldoArasseo)}</div></div>
-                        <div class="bg-gradient-to-r from-emerald-600 to-teal-600 p-5 rounded-3xl text-white"><div class="text-xs text-emerald-100 font-bold">Total Estimasi Aset</div><div class="text-2xl font-extrabold mt-1">${rupiah(totalAset)}</div></div>
+                const branchList = currentUser.role === 'admin'
+                    ? (activeMitra === 'all' ? (db.branches || []) : (db.branches || []).filter(b => b.ownerId === activeMitra))
+                    : getAccessibleBranches();
+
+                let totalQtySemua = 0;
+                let totalHargaJualSemua = 0;
+                let totalHppSemua = 0;
+
+                const branchAssetRows = branchList.map(b => {
+                    let qtyCabang = 0;
+                    let totalJualCabang = 0;
+                    let totalHppCabang = 0;
+
+                    visibleProducts.forEach(p => {
+                        const q = Number((p.stocks && p.stocks[b.id]) || 0);
+                        const hargaJual = Number(p.price || 0);
+                        const hpp = Number(p.hpp || p.costPrice || p.buyPrice || 0);
+                        if (q > 0) {
+                            qtyCabang += q;
+                            totalJualCabang += q * hargaJual;
+                            totalHppCabang += q * hpp;
+                        }
+                    });
+
+                    totalQtySemua += qtyCabang;
+                    totalHargaJualSemua += totalJualCabang;
+                    totalHppSemua += totalHppCabang;
+
+                    return {
+                        id: b.id,
+                        name: b.name,
+                        qty: qtyCabang,
+                        totalHpp: totalHppCabang,
+                        totalJual: totalJualCabang,
+                        estimasiLaba: totalJualCabang - totalHppCabang
+                    };
+                });
+
+                // Hitung Uang di Laci Kasir dari Tunai Shift / Saldo Akhir Kasir (riil)
+                const relevantCashierIds = currentUser.role === 'admin'
+                    ? (selectedMitraId ? [selectedMitraId, ...mitraCashierIds] : db.users.map(u => u.id))
+                    : (currentUser.role === 'mitra' ? [currentUser.id, ...myCashierIds] : [currentUser.id]);
+
+                // Ambil saldo akhir (actualCash / tunai shift) dari shift terbaru masing-masing kasir yang sudah tutup kasir
+                const latestClosedByUser = {};
+                visibleShifts.forEach(s => {
+                    if (s && s.userId && relevantCashierIds.includes(s.userId) && !latestClosedByUser[s.userId]) {
+                        latestClosedByUser[s.userId] = s;
+                    }
+                });
+
+                const activeShiftsMap = db.activeShifts || {};
+                let uangLaciKasir = 0;
+                relevantCashierIds.forEach(uid => {
+                    const activeShf = activeShiftsMap[uid];
+                    if (activeShf) {
+                        // Jika kasir sedang aktif, hitung penjualan tunai pada shift aktif tersebut
+                        const activeCashSales = activeSales
+                            .filter(s => s.userId === uid && s.method === 'Tunai' && (!activeShf.id || !s.shiftId || s.shiftId === activeShf.id))
+                            .reduce((sum, x) => sum + Number(x.total || 0), 0);
+                        uangLaciKasir += activeCashSales;
+                    } else if (latestClosedByUser[uid]) {
+                        // Jika sudah tutup kasir, gunakan saldo akhir riil (actualCash) atau cashSales
+                        const closedShf = latestClosedByUser[uid];
+                        uangLaciKasir += Number(
+                            closedShf.actualCash !== undefined ? closedShf.actualCash : (closedShf.cashSales || 0)
+                        );
+                    }
+                });
+
+                const saldoArasseo = currentUser.role === 'admin'
+                    ? Number(db.apiConfig.serverBalance || 0)
+                    : Number((db.users.find(u => u.id === currentUser.id) || {}).balance || 0);
+
+                const totalAsetJual = totalHargaJualSemua + saldoArasseo + uangLaciKasir;
+                const totalAsetHpp = totalHppSemua + saldoArasseo + uangLaciKasir;
+
+                // Hitung Tren Peningkatan / Penurunan Aset (Harian / Mingguan / Bulanan / Rentang Tanggal)
+                const periodFilterBar = `
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="font-bold text-slate-600">Periode Peningkatan / Penurunan Aset:</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${['harian', 'mingguan', 'bulanan'].map(p => `
+                                <button onclick="reportPeriod='${p}'; renderPage()" class="px-3 py-1.5 rounded-xl font-bold capitalize transition ${reportPeriod === p ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${p}</button>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+
+                const getGroupKey = (dateStr) => {
+                    const iso = parseIDDateToISO(dateStr);
+                    if (!iso) return 'Lainnya';
+                    if (reportPeriod === 'bulanan') return iso.slice(0, 7);
+                    if (reportPeriod === 'mingguan') {
+                        const d = new Date(iso + 'T00:00:00');
+                        const day = d.getDay() || 7;
+                        d.setDate(d.getDate() + 4 - day);
+                        const yearStart = new Date(d.getFullYear(), 0, 1);
+                        const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+                        return `${d.getFullYear()}-M${String(weekNo).padStart(2, '0')}`;
+                    }
+                    return iso;
+                };
+
+                const productPriceMap = {};
+                visibleProducts.forEach(p => {
+                    productPriceMap[String(p.name || '').toLowerCase()] = Number(p.price || 0);
+                });
+
+                const myBranchIdsSet = new Set(branchList.map(b => b.id));
+                const visibleStockHist = (db.stockHistory || []).filter(h => {
+                    if (currentUser.role === 'admin') {
+                        if (selectedMitraId) {
+                            return h.ownerId === selectedMitraId || mitraCashierIds.includes(h.userId) || (h.branchId && myBranchIdsSet.has(h.branchId));
+                        }
+                        return true;
+                    }
+                    if (h.ownerId) return h.ownerId === currentUser.id || h.ownerId === currentUser.ownerId;
+                    return h.userId === currentUser.id || (h.branchId && myBranchIdsSet.includes(h.branchId));
+                }).filter(h => isInReportDateRange(h.date));
+
+                const trendMap = {};
+                const ensureTrend = (k) => {
+                    if (!trendMap[k]) trendMap[k] = { key: k, asetMasuk: 0, asetKeluar: 0, stokMasukQty: 0, stokKeluarQty: 0, kasMasuk: 0, kasKeluar: 0 };
+                    return trendMap[k];
+                };
+
+                activeSales.forEach(s => {
+                    const g = ensureTrend(getGroupKey(s.date));
+                    g.kasMasuk += Number(s.total || 0);
+                    g.asetMasuk += Number(s.total || 0);
+                });
+                activeDigital.forEach(d => {
+                    const g = ensureTrend(getGroupKey(d.date));
+                    g.kasMasuk += Number(d.price || 0);
+                    g.asetMasuk += Number(d.price || 0);
+                });
+                visibleMutations.forEach(m => {
+                    const g = ensureTrend(getGroupKey(m.date));
+                    if (m.type === 'in') {
+                        g.kasMasuk += Number(m.amount || 0);
+                        g.asetMasuk += Number(m.amount || 0);
+                    } else {
+                        g.kasKeluar += Number(m.amount || 0);
+                        g.asetKeluar += Number(m.amount || 0);
+                    }
+                });
+                visibleStockHist.forEach(h => {
+                    const g = ensureTrend(getGroupKey(h.date));
+                    const qty = Number(h.qty || 0);
+                    const estVal = qty * (productPriceMap[String(h.productName || '').toLowerCase()] || 0);
+                    if (h.type === 'in') {
+                        g.stokMasukQty += qty;
+                        g.asetMasuk += estVal;
+                    } else {
+                        g.stokKeluarQty += qty;
+                        if (String(h.note || '').toLowerCase() !== 'penjualan pos') {
+                            g.asetKeluar += estVal;
+                        }
+                    }
+                });
+
+                const trendRows = Object.values(trendMap).sort((a, b) => b.key.localeCompare(a.key));
+                const totalNetChange = trendRows.reduce((s, r) => s + (r.asetMasuk - r.asetKeluar), 0);
+
+                return subMenuTabs + periodFilterBar + `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                        <div class="bg-white p-5 rounded-3xl border border-slate-200">
+                            <div class="text-xs text-slate-500 font-bold">Total Harga Jual Barang</div>
+                            <div class="text-xl font-extrabold text-indigo-600 mt-1">${rupiah(totalHargaJualSemua)}</div>
+                            <div class="text-[11px] text-slate-400 mt-1">Total Stok: <b>${totalQtySemua} pcs</b></div>
+                        </div>
+                        <div class="bg-white p-5 rounded-3xl border border-slate-200">
+                            <div class="text-xs text-slate-500 font-bold">Total HPP Barang</div>
+                            <div class="text-xl font-extrabold text-amber-600 mt-1">${rupiah(totalHppSemua)}</div>
+                            <div class="text-[11px] text-slate-400 mt-1">Nilai modal seluruh stok</div>
+                        </div>
+                        <div class="bg-white p-5 rounded-3xl border border-slate-200">
+                            <div class="text-xs text-slate-500 font-bold">Uang di Laci Kasir</div>
+                            <div class="text-xl font-extrabold text-teal-600 mt-1">${rupiah(uangLaciKasir)}</div>
+                            <div class="text-[11px] text-slate-400 mt-1">Dari Tunai Shift / Saldo Akhir Kasir</div>
+                        </div>
+                        <div class="bg-white p-5 rounded-3xl border border-slate-200">
+                            <div class="text-xs text-slate-500 font-bold">Saldo ArasseoPay</div>
+                            <div class="text-xl font-extrabold text-emerald-600 mt-1">${rupiah(saldoArasseo)}</div>
+                            <div class="text-[11px] text-slate-400 mt-1">Aset (HPP+Kas): <b>${rupiah(totalAsetHpp)}</b></div>
+                        </div>
+                        <div class="bg-gradient-to-r from-emerald-600 to-teal-600 p-5 rounded-3xl text-white">
+                            <div class="text-xs text-emerald-100 font-bold">Total Aset Keseluruhan</div>
+                            <div class="text-xl font-extrabold mt-1">${rupiah(totalAsetJual)}</div>
+                            <div class="text-[11px] text-emerald-100 mt-1">Jual + Laci + ArasseoPay</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+                        <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                            <div class="font-extrabold text-sm text-slate-800">Peningkatan / Penurunan Aset (${reportPeriod.toUpperCase()})</div>
+                            <div class="text-xs font-extrabold ${totalNetChange >= 0 ? 'text-emerald-600' : 'text-rose-600'}">
+                                Perubahan Bersih: ${totalNetChange >= 0 ? '+' : ''}${rupiah(totalNetChange)}
+                            </div>
+                        </div>
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 text-slate-500 uppercase">
+                                <tr>
+                                    <th class="p-4">Periode</th>
+                                    <th class="p-4 text-center">Stok Masuk / Keluar</th>
+                                    <th class="p-4 text-right">Penambahan Aset</th>
+                                    <th class="p-4 text-right">Penurunan Aset</th>
+                                    <th class="p-4 text-right">Perubahan Bersih</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${trendRows.length === 0
+                                    ? `<tr><td colspan="5" class="p-6 text-center text-slate-400">Belum ada pergerakan aset pada rentang waktu ini.</td></tr>`
+                                    : trendRows.map(r => {
+                                        const net = r.asetMasuk - r.asetKeluar;
+                                        return `<tr>
+                                            <td class="p-4 font-extrabold text-slate-800">${r.key}</td>
+                                            <td class="p-4 text-center font-bold">
+                                                <span class="text-emerald-600">+${r.stokMasukQty}</span> / <span class="text-rose-600">-${r.stokKeluarQty}</span> pcs
+                                            </td>
+                                            <td class="p-4 text-right font-semibold text-emerald-600">+${rupiah(r.asetMasuk)}</td>
+                                            <td class="p-4 text-right font-semibold text-rose-600">-${rupiah(r.asetKeluar)}</td>
+                                            <td class="p-4 text-right font-extrabold ${net >= 0 ? 'text-indigo-600' : 'text-rose-600'}">${net >= 0 ? '+' : ''}${rupiah(net)}</td>
+                                        </tr>`;
+                                    }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+                        <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                            <div class="font-extrabold text-sm text-slate-800">Rincian Nilai Barang per Cabang (Harga Jual & HPP)</div>
+                            <div class="text-[11px] text-slate-500">Menampilkan total nilai barang dari masing-masing cabang</div>
+                        </div>
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 text-slate-500 uppercase">
+                                <tr>
+                                    <th class="p-4">Nama Cabang</th>
+                                    <th class="p-4 text-center">Total Stok</th>
+                                    <th class="p-4 text-right">Total HPP Barang</th>
+                                    <th class="p-4 text-right">Total Harga Jual Barang</th>
+                                    <th class="p-4 text-right">Selisih (Potensi Laba)</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${branchAssetRows.length === 0
+                                    ? `<tr><td colspan="5" class="p-6 text-center text-slate-400">Belum ada data cabang.</td></tr>`
+                                    : branchAssetRows.map(r => `
+                                        <tr>
+                                            <td class="p-4 font-extrabold text-slate-800">${r.name}</td>
+                                            <td class="p-4 text-center font-bold text-slate-700">${r.qty} pcs</td>
+                                            <td class="p-4 text-right font-semibold text-amber-600">${rupiah(r.totalHpp)}</td>
+                                            <td class="p-4 text-right font-extrabold text-indigo-600">${rupiah(r.totalJual)}</td>
+                                            <td class="p-4 text-right font-extrabold ${r.estimasiLaba >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${rupiah(r.estimasiLaba)}</td>
+                                        </tr>
+                                    `).join('')}
+                            </tbody>
+                            <tfoot class="bg-slate-50 border-t-2 border-slate-200 font-extrabold text-xs">
+                                <tr>
+                                    <td class="p-4 text-slate-800">TOTAL SEMUA CABANG</td>
+                                    <td class="p-4 text-center text-slate-800">${totalQtySemua} pcs</td>
+                                    <td class="p-4 text-right text-amber-700">${rupiah(totalHppSemua)}</td>
+                                    <td class="p-4 text-right text-indigo-700">${rupiah(totalHargaJualSemua)}</td>
+                                    <td class="p-4 text-right text-emerald-700">${rupiah(totalHargaJualSemua - totalHppSemua)}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
                     </div>
                 `;
             }
@@ -3064,18 +3435,10 @@
                         <div class="pt-2 border-t border-slate-200 space-y-1">
                             <div class="text-slate-500 font-semibold">Serial Number / Kode Ref Resmi:</div>
                             <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200">
-                            <span class="font-mono font-extrabold text-slate-800 break-all">${snText}</span>
-                            <button onclick="copyToClipboardSafe('${snText}', 'SN / Ref disalin!')" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-600 font-extrabold text-[10px] shrink-0">Salin</button>
+                                <span class="font-mono font-extrabold text-slate-800 break-all">${snText}</span>
+                                <button onclick="copyToClipboardSafe('${snText}', 'SN / Ref disalin!')" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-600 font-extrabold text-[10px] shrink-0">Salin</button>
+                            </div>
                         </div>
-                    <div class="flex items-center justify-between bg-white/15 rounded-xl px-3 py-2.5">
-                        <span class="text-xl font-extrabold">${rupiah(totalAmount)}</span>
-                        <button onclick="copyToClipboardSafe('${totalAmount}', 'Nominal disalin!')" class="bg-white text-emerald-700 px-3 py-1 rounded-lg font-extrabold text-[10px]">Salin</button>
-                    </div>
-                    <div>Tujuan: <b>${bank.name}</b></div>
-                    <div class="flex items-center justify-between bg-white/15 rounded-xl px-3 py-2">
-                        <span class="font-mono font-bold text-sm">${bank.number}</span>
-                        <button onclick="copyToClipboardSafe('${bank.number}', 'Nomor disalin!')" class="bg-white text-emerald-700 px-3 py-1 rounded-lg font-extrabold text-[10px]">Salin</button>
-                    </div>
                         ${d.note ? `<div class="pt-1 text-[11px] text-slate-600"><span class="font-bold">Catatan Server:</span> ${d.note}</div>` : ''}
                     </div>
                     ${isProses ? `<button onclick="closeModal(); checkDigitalTxStatus('${d.id}')" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs">Cek Status Terbaru ke PortalPulsa</button>` : ''}
@@ -3710,9 +4073,7 @@
                     showToast(successMsg, 'success');
                     return true;
                 }
-            } catch (_) {
-                // Fallback ke execCommand saat Permissions Policy memblokir Clipboard API
-            }
+            } catch (_) {}
 
             try {
                 const ta = document.createElement('textarea');
@@ -3766,8 +4127,19 @@
             const sb = document.getElementById('sidebar');
             const ov = document.getElementById('sidebarOverlay');
             if (!sb || !ov) return;
+            if (viewMode === 'desktop') {
+                sb.classList.remove('-translate-x-full');
+                ov.classList.add('hidden');
+                return;
+            }
             if (show) { sb.classList.remove('-translate-x-full'); ov.classList.remove('hidden'); }
             else { sb.classList.add('-translate-x-full'); ov.classList.add('hidden'); }
+        }
+
+        function scrollHorizontalRow(elId, delta) {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            el.scrollBy({ left: delta, behavior: 'smooth' });
         }
 
         function detectDigitalCategory(name, code) {
