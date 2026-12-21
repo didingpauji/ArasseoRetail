@@ -292,6 +292,8 @@
         let currentUser = loadSession();
         let activePage = 'pos';
         let reportSubTab = 'penjualan';
+        let reportDateFrom = '';
+        let reportDateTo = '';
         let activeBranch = currentUser && currentUser.role === 'kasir' ? currentUser.branchId : 'all';
         let posTab = 'fisik';
         let catalogTab = 'fisik';
@@ -299,6 +301,7 @@
         let selectedDigitalCode = 'T5';
         let digitalSearch = '';
         let posSearch = '';
+        let hideEmptyStockPOS = false;
         let catalogSearch = '';
         let manageDigSearch = '';
         let manageDigCat = 'all';
@@ -647,6 +650,101 @@
             }
         }
 
+        // ======================== PRODUK DIGITAL (PPOB) ========================
+        function renderDigital() {
+            const q = digitalSearch.trim().toLowerCase();
+            const list = (db.digitalProducts || []).filter(p =>
+                p.visible !== false &&
+                (q ? ((p.name || '').toLowerCase().includes(q) || (p.code || '').toLowerCase().includes(q)) : p.cat === selectedDigitalCat)
+            );
+            const selected = (db.digitalProducts || []).find(p => p.code === selectedDigitalCode) || list[0] || (db.digitalProducts || [])[0];
+            const totalItems = cart.reduce((s, item) => s + Number(item.qty || 0), 0);
+            const totalCart = cart.reduce((s, item) => s + (item.price * item.qty), 0);
+
+            return `
+                <div class="bg-white p-4 rounded-3xl border border-slate-200">
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                        ${DIGITAL_CATEGORIES.map(c => `
+                            <button onclick="selectedDigitalCat='${c.id}'; digitalSearch=''; renderPage()" class="flex items-center gap-2 p-3 rounded-2xl border text-left transition ${selectedDigitalCat === c.id && !q ? 'bg-indigo-600 text-white border-indigo-600 shadow' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-400'}">
+                                <i data-lucide="${c.icon}" class="w-4 h-4 shrink-0"></i>
+                                <span class="text-xs font-bold leading-tight">${c.name}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 pb-44 lg:pb-0">
+                    <div class="lg:col-span-2 bg-white p-5 rounded-3xl border border-slate-200 space-y-4">
+                        <input id="digitalSearchInput" type="text" value="${digitalSearch}" oninput="onDigitalSearch(this.value)" placeholder="Cari produk atau kode (contoh: PLN, DANA, T10)..." class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[420px] overflow-y-auto pr-1">
+                            ${list.length === 0 ? `<div class="col-span-2 text-center py-8 text-xs text-slate-400">Tidak ada produk yang cocok.</div>` : list.map(p => `
+                                <button onclick="selectedDigitalCode='${p.code}'; renderPage()" class="p-4 rounded-2xl border text-left transition ${selected && selected.code === p.code ? 'border-indigo-600 bg-indigo-50/50 ring-1 ring-indigo-600' : 'border-slate-200 hover:border-indigo-400 bg-white'}">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-slate-100 text-slate-600">${p.code}</span>
+                                        <span class="text-sm font-extrabold text-indigo-600">${rupiah(p.sellPrice)}</span>
+                                    </div>
+                                    <div class="font-bold text-sm text-slate-800 mt-2">${p.name}</div>
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Panel Proses Transaksi PPOB Melayang di Desktop -->
+                    <div class="hidden lg:block lg:sticky lg:top-20 bg-white p-5 rounded-3xl border border-slate-200 shadow-lg h-fit space-y-4">
+                        <h3 class="font-extrabold text-sm text-slate-800">Proses Transaksi Digital</h3>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 mb-1">Nomor Tujuan / ID Pelanggan</label>
+                            <input id="digTarget" type="text" placeholder="0812xxxx / No Meter PLN" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        ${selected ? `
+                            <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-100">
+                                <div class="text-[11px] font-extrabold text-indigo-600">${selected.code}</div>
+                                <div class="text-sm font-bold text-slate-800 mt-0.5">${selected.name}</div>
+                                <div class="text-xl font-extrabold text-indigo-700 mt-1">${rupiah(selected.sellPrice)}</div>
+                            </div>
+                        ` : ''}
+                        <button onclick="openConfirmDigitalTx('${selected ? selected.code : ''}')" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs">Kirim Transaksi Sekarang</button>
+                        <button onclick="addDigitalToCart('${selected ? selected.code : ''}')" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs flex items-center justify-center gap-1.5"><i data-lucide="shopping-cart" class="w-3.5 h-3.5"></i> + Masukkan ke Keranjang (1 Nota)</button>
+                        ${totalItems > 0 ? `
+                            <button onclick="openFloatingCartModal()" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-xs flex items-center justify-between px-4">
+                                <span>Keranjang (${totalItems} item)</span>
+                                <span>${rupiah(totalCart)} → Checkout</span>
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+
+                <!-- Bar Melayang Bawah Khusus HP: Input Nomor PPOB + Proses + Keranjang Checkout -->
+                <div class="fixed bottom-0 left-0 right-0 z-30 lg:hidden bg-white/95 backdrop-blur border-t border-slate-200 p-3 shadow-[0_-10px_28px_rgba(15,23,42,0.14)]">
+                    <div class="max-w-lg mx-auto space-y-2.5">
+                        ${selected ? `
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                                <div class="min-w-0">
+                                    <span class="font-extrabold text-indigo-600 mr-1">${selected.code}</span>
+                                    <span class="font-bold text-slate-800 truncate">${selected.name}</span>
+                                </div>
+                                <span class="font-extrabold text-indigo-700 shrink-0">${rupiah(selected.sellPrice)}</span>
+                            </div>
+                        ` : ''}
+                        <div class="flex gap-2">
+                            <input id="digTarget" type="text" placeholder="Nomor Tujuan / ID PLN..." class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <button onclick="openConfirmDigitalTx('${selected ? selected.code : ''}')" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs whitespace-nowrap shrink-0">Kirim</button>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="addDigitalToCart('${selected ? selected.code : ''}')" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] flex items-center justify-center gap-1.5">
+                                <i data-lucide="shopping-cart" class="w-3.5 h-3.5"></i> + Keranjang (1 Nota)
+                            </button>
+                            ${totalItems > 0 ? `
+                                <button onclick="openFloatingCartModal()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-[11px] flex items-center gap-1.5 shrink-0">
+                                    <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i> ${totalItems} • ${rupiah(totalCart)}
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
         function onPosSearch(val) {
             posSearch = val;
             renderPage();
@@ -660,15 +758,20 @@
         function renderPOS() {
             const liveUser = db.users.find(u => u.id === currentUser.id) || currentUser;
             const pq = posSearch.trim().toLowerCase();
+            const getProdStock = (p) => activeBranch === 'all'
+                ? Object.values(p.stocks || {}).reduce((a, b) => a + Number(b || 0), 0)
+                : Number((p.stocks || {})[activeBranch] || 0);
             const fisikList = db.products.filter(p =>
                 (currentUser.role === 'admin' || p.ownerId === currentUser.ownerId || p.ownerId === currentUser.id) &&
-                (!pq || (p.name || '').toLowerCase().includes(pq) || (p.category || '').toLowerCase().includes(pq) || (p.sku || '').toLowerCase().includes(pq))
+                (!pq || (p.name || '').toLowerCase().includes(pq) || (p.category || '').toLowerCase().includes(pq) || (p.sku || '').toLowerCase().includes(pq)) &&
+                (!hideEmptyStockPOS || getProdStock(p) > 0)
             );
             const digitalList = db.digitalProducts.filter(p =>
                 p.visible !== false &&
                 (!pq || (p.name || '').toLowerCase().includes(pq) || (p.code || '').toLowerCase().includes(pq))
             );
             const total = cart.reduce((s, item) => s + (item.price * item.qty), 0);
+            const totalItems = cart.reduce((s, item) => s + Number(item.qty || 0), 0);
 
             const balanceCard = currentUser.role === 'admin' ? `
                 <div class="bg-gradient-to-r from-indigo-600 to-violet-600 rounded-3xl p-5 text-white flex flex-wrap items-center justify-between gap-4 shadow-lg shadow-indigo-200">
@@ -679,7 +782,7 @@
                     <div class="flex flex-wrap gap-2">
                         <button onclick="syncServerBalance()" class="px-4 py-2.5 rounded-xl bg-white text-indigo-700 font-extrabold text-xs hover:bg-indigo-50 flex items-center gap-1.5"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Cek Saldo</button>
                         <button onclick="openAdminDepositModal()" class="px-4 py-2.5 rounded-xl bg-emerald-500 text-white font-extrabold text-xs hover:bg-emerald-600 flex items-center gap-1.5"><i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Deposit Server</button>
-                        <button onclick="goPage('digital')" class="px-4 py-2.5 rounded-xl bg-white/20 text-white font-extrabold text-xs hover:bg-white/30 flex items-center gap-1.5"><i data-lucide="zap" class="w-3.5 h-3.5"></i> Produk Digital</button>
+                        <button onclick="posTab='digital'; renderPage()" class="px-4 py-2.5 rounded-xl bg-white/20 text-white font-extrabold text-xs hover:bg-white/30 flex items-center gap-1.5"><i data-lucide="zap" class="w-3.5 h-3.5"></i> Produk Digital</button>
                     </div>
                 </div>
             ` : currentUser.role === 'mitra' ? `
@@ -690,7 +793,7 @@
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <button onclick="openDepositModal()" class="px-4 py-2.5 rounded-xl bg-white text-indigo-700 font-extrabold text-xs hover:bg-indigo-50 flex items-center gap-1.5"><i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Deposit ArasseoPay</button>
-                        <button onclick="goPage('digital')" class="px-4 py-2.5 rounded-xl bg-white/20 text-white font-extrabold text-xs hover:bg-white/30 flex items-center gap-1.5"><i data-lucide="zap" class="w-3.5 h-3.5"></i> Produk Digital</button>
+                        <button onclick="posTab='digital'; renderPage()" class="px-4 py-2.5 rounded-xl bg-white/20 text-white font-extrabold text-xs hover:bg-white/30 flex items-center gap-1.5"><i data-lucide="zap" class="w-3.5 h-3.5"></i> Produk Digital</button>
                     </div>
                 </div>
             ` : (() => {
@@ -724,72 +827,130 @@
 
             return `
                 ${balanceCard}
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                    <div class="lg:col-span-2 space-y-4">
-                        <div class="flex flex-wrap items-center justify-between gap-3">
-                            <div class="inline-flex bg-white p-1.5 rounded-2xl border border-slate-200">
-                                <button onclick="posTab='fisik'; renderPage()" class="px-4 py-2 rounded-xl text-xs font-bold ${posTab === 'fisik' ? 'bg-indigo-600 text-white' : 'text-slate-600'}">Produk Toko (${fisikList.length})</button>
-                                <button onclick="posTab='digital'; renderPage()" class="px-4 py-2 rounded-xl text-xs font-bold ${posTab === 'digital' ? 'bg-indigo-600 text-white' : 'text-slate-600'}">Produk Digital (${digitalList.length})</button>
-                            </div>
-                            <div class="relative flex-1 min-w-[200px]">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="inline-flex bg-white p-1.5 rounded-2xl border border-slate-200">
+                        <button onclick="posTab='fisik'; renderPage()" class="px-4 py-2 rounded-xl text-xs font-bold ${posTab === 'fisik' ? 'bg-indigo-600 text-white' : 'text-slate-600'}">Produk Toko (${fisikList.length})</button>
+                        <button onclick="posTab='digital'; renderPage()" class="px-4 py-2 rounded-xl text-xs font-bold ${posTab === 'digital' ? 'bg-indigo-600 text-white' : 'text-slate-600'}">Produk Digital (${digitalList.length})</button>
+                    </div>
+                    ${posTab === 'fisik' ? `
+                        <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[200px]">
+                            <div class="relative flex-1 min-w-[160px]">
                                 <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5"></i>
                                 <input id="posSearchInput" type="text" value="${posSearch}" oninput="onPosSearch(this.value)" placeholder="Cari nama produk, kategori, atau kode..." class="w-full pl-10 pr-4 py-2 rounded-2xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
                             </div>
+                            <button onclick="hideEmptyStockPOS=!hideEmptyStockPOS; renderPage()" class="px-3.5 py-2 rounded-2xl border text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition ${hideEmptyStockPOS ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-400'}">
+                                <i data-lucide="${hideEmptyStockPOS ? 'eye-off' : 'eye'}" class="w-3.5 h-3.5"></i>
+                                <span>${hideEmptyStockPOS ? 'Stok Kosong Disembunyikan' : 'Sembunyikan Stok Kosong'}</span>
+                            </button>
                         </div>
-                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                            ${posTab === 'fisik' ? (fisikList.length === 0 ? `<div class="col-span-full text-center py-8 text-xs text-slate-400">Produk tidak ditemukan.</div>` : fisikList.map(p => {
-                                const stok = activeBranch === 'all'
-                                    ? Object.values(p.stocks || {}).reduce((a, b) => a + Number(b || 0), 0)
-                                    : Number((p.stocks || {})[activeBranch] || 0);
-                                const habis = stok <= 0;
-                                return `<button onclick="addToCart('${p.id}')" ${habis ? 'disabled' : ''} class="bg-white p-4 rounded-2xl border text-left transition shadow-sm ${habis ? 'border-rose-200 opacity-60 cursor-not-allowed bg-rose-50/30' : 'border-slate-200 hover:border-indigo-500'}">
-                                    <div class="flex items-center justify-between gap-1">
-                                        <span class="text-[10px] font-bold text-slate-400">${p.category}</span>
-                                        <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${habis ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${habis ? 'STOK HABIS' : 'Stok: ' + stok}</span>
+                    ` : ''}
+                </div>
+
+                ${posTab === 'digital' ? `
+                    <div class="space-y-4">
+                        ${typeof renderDigital === 'function' ? renderDigital() : '<div class="bg-white p-6 rounded-3xl border border-slate-200 text-center text-xs text-slate-500">Fitur produk digital siap digunakan.</div>'}
+                    </div>
+                ` : `
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 ${totalItems > 0 ? 'pb-24 lg:pb-0' : ''}">
+                        <div class="lg:col-span-2">
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                                ${fisikList.length === 0 ? `<div class="col-span-full text-center py-8 text-xs text-slate-400">Produk tidak ditemukan.</div>` : fisikList.map(p => {
+                                    const stok = getProdStock(p);
+                                    const habis = stok <= 0;
+                                    return `<button onclick="addToCart('${p.id}')" ${habis ? 'disabled' : ''} class="bg-white p-4 rounded-2xl border text-left transition shadow-sm ${habis ? 'border-rose-200 opacity-60 cursor-not-allowed bg-rose-50/30' : 'border-slate-200 hover:border-indigo-500'}">
+                                        <div class="flex items-center justify-between gap-1">
+                                            <span class="text-[10px] font-bold text-slate-400">${p.category}</span>
+                                            <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${habis ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${habis ? 'STOK HABIS' : 'Stok: ' + stok}</span>
+                                        </div>
+                                        <div class="font-bold text-sm text-slate-800 mt-1">${p.name}</div>
+                                        <div class="font-extrabold text-indigo-600 text-sm mt-2">${rupiah(p.price)}</div>
+                                    </button>`;
+                                }).join('')}
+                            </div>
+                        </div>
+
+                        <!-- Keranjang Belanja Melayang (Sticky di Desktop) -->
+                        <div id="posCartPanel" class="hidden lg:block lg:sticky lg:top-20 bg-white p-5 rounded-3xl border border-slate-200 shadow-lg h-fit space-y-4">
+                            <div class="flex items-center justify-between">
+                                <h3 class="font-extrabold text-sm text-slate-800">Keranjang Belanja</h3>
+                                <button onclick="cart=[]; renderPage()" class="text-xs font-bold text-rose-500 hover:underline">Kosongkan</button>
+                            </div>
+                            <div class="space-y-2 max-h-60 overflow-y-auto">
+                                ${cart.length === 0 ? `<div class="text-center py-8 text-xs text-slate-400">Keranjang masih kosong.</div>` : cart.map((item, idx) => `
+                                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 text-xs">
+                                        <div class="min-w-0">
+                                            <div class="font-bold text-slate-800 truncate">${item.name}</div>
+                                            <div class="text-slate-500">${rupiah(item.price)} x ${item.qty}</div>
+                                        </div>
+                                        <button onclick="cart.splice(${idx},1); renderPage()" class="text-rose-500 font-bold">Hapus</button>
                                     </div>
-                                    <div class="font-bold text-sm text-slate-800 mt-1">${p.name}</div>
-                                    <div class="font-extrabold text-indigo-600 text-sm mt-2">${rupiah(p.price)}</div>
-                                </button>`;
-                            }).join('')) : digitalList.slice(0, 12).map(p => `
-                                <button onclick="selectedDigitalCode='${p.code}'; selectedDigitalCat='${p.cat}'; goPage('digital')" class="bg-white p-4 rounded-2xl border border-slate-200 hover:border-indigo-500 text-left transition shadow-sm">
-                                    <div class="text-[10px] font-extrabold text-indigo-600">${p.code}</div>
-                                    <div class="font-bold text-xs text-slate-800 mt-1">${p.name}</div>
-                                    <div class="font-extrabold text-slate-700 text-sm mt-2">${rupiah(p.sellPrice)}</div>
-                                </button>
-                            `).join('')}
+                                `).join('')}
+                            </div>
+                            <div class="pt-3 border-t border-slate-100 space-y-3">
+                                <div class="flex items-center justify-between text-sm font-extrabold">
+                                    <span>Total Bayar</span>
+                                    <span class="text-indigo-600">${rupiah(total)}</span>
+                                </div>
+                                <select id="payMethod" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-bold">
+                                    <option value="Tunai">Tunai</option>
+                                    <option value="QRIS">QRIS</option>
+                                    <option value="Transfer">Transfer</option>
+                                </select>
+                                <button onclick="checkoutPOS()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs">Selesaikan Transaksi</button>
+                            </div>
                         </div>
                     </div>
-                    <div class="bg-white p-5 rounded-3xl border border-slate-200 h-fit space-y-4">
-                        <div class="flex items-center justify-between">
-                            <h3 class="font-extrabold text-sm text-slate-800">Keranjang Belanja</h3>
-                            <button onclick="cart=[]; renderPage()" class="text-xs font-bold text-rose-500 hover:underline">Kosongkan</button>
-                        </div>
-                        <div class="space-y-2 max-h-60 overflow-y-auto">
-                            ${cart.length === 0 ? `<div class="text-center py-8 text-xs text-slate-400">Keranjang masih kosong.</div>` : cart.map((item, idx) => `
-                                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 text-xs">
-                                    <div class="min-w-0">
-                                        <div class="font-bold text-slate-800 truncate">${item.name}</div>
-                                        <div class="text-slate-500">${rupiah(item.price)} x ${item.qty}</div>
-                                    </div>
-                                    <button onclick="cart.splice(${idx},1); renderPage()" class="text-rose-500 font-bold">Hapus</button>
+
+                    ${totalItems > 0 ? `
+                        <div class="fixed bottom-0 left-0 right-0 z-30 lg:hidden bg-white/95 backdrop-blur border-t border-slate-200 p-3 shadow-[0_-8px_24px_rgba(15,23,42,0.12)]">
+                            <div class="max-w-lg mx-auto flex items-center justify-between gap-3">
+                                <div>
+                                    <div class="text-[11px] font-bold text-slate-500">${totalItems} item di keranjang</div>
+                                    <div class="text-base font-extrabold text-indigo-600">${rupiah(total)}</div>
                                 </div>
-                            `).join('')}
-                        </div>
-                        <div class="pt-3 border-t border-slate-100 space-y-3">
-                            <div class="flex items-center justify-between text-sm font-extrabold">
-                                <span>Total Bayar</span>
-                                <span class="text-indigo-600">${rupiah(total)}</span>
+                                <button onclick="openFloatingCartModal()" class="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs flex items-center gap-2 shadow-lg shadow-indigo-200">
+                                    <i data-lucide="shopping-bag" class="w-4 h-4"></i> Checkout
+                                </button>
                             </div>
-                            <select id="payMethod" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-bold">
-                                <option value="Tunai">Tunai</option>
-                                <option value="QRIS">QRIS</option>
-                                <option value="Transfer">Transfer</option>
-                            </select>
-                            <button onclick="checkoutPOS()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs">Selesaikan Transaksi</button>
                         </div>
+                    ` : ''}
+                `}
+            `;
+        }
+
+        function openFloatingCartModal() {
+            const total = cart.reduce((s, item) => s + (item.price * item.qty), 0);
+            openModal('Keranjang Belanja', `
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-500">${cart.reduce((s, i) => s + Number(i.qty || 0), 0)} item dipilih</span>
+                        <button onclick="cart=[]; closeModal(); renderPage()" class="text-xs font-bold text-rose-500 hover:underline">Kosongkan</button>
+                    </div>
+                    <div class="space-y-2 max-h-60 overflow-y-auto">
+                        ${cart.length === 0 ? `<div class="text-center py-6 text-xs text-slate-400">Keranjang masih kosong.</div>` : cart.map((item, idx) => `
+                            <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 text-xs">
+                                <div class="min-w-0">
+                                    <div class="font-bold text-slate-800 truncate">${item.name}</div>
+                                    <div class="text-slate-500">${rupiah(item.price)} x ${item.qty}</div>
+                                </div>
+                                <button onclick="cart.splice(${idx},1); if(cart.length===0){closeModal();}else{openFloatingCartModal();} renderPage()" class="text-rose-500 font-bold">Hapus</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="pt-3 border-t border-slate-100 space-y-3">
+                        <div class="flex items-center justify-between text-sm font-extrabold">
+                            <span>Total Bayar</span>
+                            <span class="text-indigo-600">${rupiah(total)}</span>
+                        </div>
+                        <select id="payMethodModal" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-bold">
+                            <option value="Tunai">Tunai</option>
+                            <option value="QRIS">QRIS</option>
+                            <option value="Transfer">Transfer</option>
+                        </select>
+                        <button onclick="checkoutPOS(document.getElementById('payMethodModal').value); closeModal();" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs">Selesaikan Transaksi</button>
                     </div>
                 </div>
-            `;
+            `);
         }
 
         function addToCart(id) {
@@ -801,22 +962,46 @@
             if (stok <= 0) {
                 return showToast(`Stok "${p.name}" sedang kosong!`, 'error');
             }
-            const ex = cart.find(c => c.id === id);
+            const ex = cart.find(c => c.id === id && c.type !== 'digital');
             if (ex) {
                 if (ex.qty + 1 > stok) {
                     return showToast(`Stok "${p.name}" hanya tersisa ${stok}!`, 'error');
                 }
                 ex.qty++;
             } else {
-                cart.push({ id: p.id, name: p.name, price: p.price, costPrice: Number(p.costPrice || 0), qty: 1 });
+                cart.push({ id: p.id, name: p.name, price: p.price, costPrice: Number(p.costPrice || 0), qty: 1, type: 'fisik' });
             }
             renderPage();
         }
-
-        function checkoutPOS() {
+        function addDigitalToCart(code) {
+            const targetEl = document.getElementById('digTarget');
+            const target = (targetEl ? targetEl.value : '').trim();
+            if (!target) return showToast('Masukkan nomor tujuan terlebih dahulu sebelum memasukkan ke keranjang!', 'error');
+            const dp = (db.digitalProducts || []).find(p => p.code === code);
+            if (!dp) return showToast('Pilih produk digital terlebih dahulu!', 'error');
+            const liveUser = db.users.find(u => u.id === currentUser.id) || currentUser;
+            if (liveUser.role === 'mitra' && (liveUser.balance || 0) < dp.sellPrice) {
+                return showToast('Saldo Mitra tidak mencukupi. Silakan Deposit Saldo!', 'error');
+            }
+            cart.push({
+                id: 'DIG_' + dp.code + '_' + Date.now().toString().slice(-4),
+                code: dp.code,
+                name: `[PPOB] ${dp.name} (${target})`,
+                target,
+                price: Number(dp.sellPrice || 0),
+                costPrice: Number(dp.basePrice || 0),
+                qty: 1,
+                type: 'digital'
+            });
+            if (targetEl) targetEl.value = '';
+            renderPage();
+            showToast(`${dp.name} (${target}) ditambahkan ke keranjang!`, 'success');
+        }
+        function checkoutPOS(overrideMethod) {
             if (cart.length === 0) return showToast('Keranjang masih kosong!', 'error');
             const bId = activeBranch === 'all' ? (getAccessibleBranches()[0]?.id || 'b1') : activeBranch;
             for (const item of cart) {
+                if (item.type === 'digital') continue;
                 const p = db.products.find(x => x.id === item.id);
                 const avail = p ? Number((p.stocks || {})[bId] || 0) : 0;
                 if (!p || avail <= 0 || item.qty > avail) {
@@ -824,7 +1009,8 @@
                 }
             }
             const total = cart.reduce((s, item) => s + (item.price * item.qty), 0);
-            const method = document.getElementById('payMethod').value;
+            const methodEl = document.getElementById('payMethod');
+            const method = overrideMethod || (methodEl ? methodEl.value : 'Tunai');
             db.activeShifts = db.activeShifts || {};
             if (currentUser.role === 'kasir' && !db.activeShifts[currentUser.id]) {
                 db.activeShifts[currentUser.id] = {
@@ -835,6 +1021,28 @@
             }
             const shift = (db.activeShifts && db.activeShifts[currentUser.id]) || null;
             cart.forEach(item => {
+                if (item.type === 'digital') {
+                    const liveUser = db.users.find(u => u.id === currentUser.id);
+                    if (liveUser && liveUser.role === 'mitra') {
+                        liveUser.balance = Math.max(0, Number(liveUser.balance || 0) - Number(item.price || 0));
+                    }
+                    db.digitalTx = db.digitalTx || [];
+                    db.digitalTx.unshift({
+                        id: 'DIG-' + Date.now().toString().slice(-6),
+                        date: new Date().toLocaleString('id-ID'),
+                        code: item.code,
+                        name: item.name,
+                        target: item.target || '-',
+                        price: item.price,
+                        userId: currentUser.id,
+                        userName: currentUser.name,
+                        ownerId: currentUser.ownerId || currentUser.id,
+                        status: 'SUKSES',
+                        sn: 'GABUNG-NOTA',
+                        note: 'Transaksi digabung dalam 1 nota POS.'
+                    });
+                    return;
+                }
                 const p = db.products.find(x => x.id === item.id);
                 if (p && p.stocks && p.stocks[bId] !== undefined) {
                     p.stocks[bId] = Math.max(0, Number(p.stocks[bId]) - item.qty);
@@ -857,7 +1065,7 @@
             cart = [];
             saveDB();
             renderPage();
-            showToast('Transaksi berhasil disimpan!', 'success');
+            showToast('Transaksi gabungan (1 Nota) berhasil disimpan!', 'success');
         }
 
         function changeActiveBranch(val) {
@@ -869,7 +1077,6 @@
         function renderSidebar() {
             const items = [
                 { id: 'pos', label: 'Kasir (POS)', icon: 'shopping-cart', roles: ['admin', 'mitra', 'kasir'] },
-                { id: 'digital', label: 'Produk Digital (PPOB)', icon: 'zap', roles: ['admin', 'mitra', 'kasir'] },
                 { id: 'onlineStore', label: 'Toko Online', icon: 'globe', roles: ['admin', 'mitra', 'kasir'] },
                 { id: 'catalog', label: 'Katalog Harga', icon: 'book-open', roles: ['admin', 'mitra', 'kasir'] },
                 { id: 'products', label: 'Produk & Stok', icon: 'package', roles: ['admin', 'mitra'] },
@@ -938,7 +1145,12 @@
         }
 
         function goPage(page) {
-            activePage = page;
+            if (page === 'digital') {
+                activePage = 'pos';
+                posTab = 'digital';
+            } else {
+                activePage = page;
+            }
             toggleSidebar(false);
             renderSidebar();
             renderPage();
@@ -1812,6 +2024,119 @@
         }
 
         // ======================== 8. LAPORAN ========================
+        function parseIdDateToYMD(str) {
+            if (!str) return null;
+            const s = String(str).trim();
+            // Format toLocaleString('id-ID') umumnya: "21/12/2026, 09.30.15" atau "21/12/2026"
+            const m = s.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+            if (m) {
+                const d = m[1].padStart(2, '0');
+                const mo = m[2].padStart(2, '0');
+                const y = m[3];
+                return `${y}-${mo}-${d}`;
+            }
+            const iso = s.match(/(\d{4})-(\d{2})-(\d{2})/);
+            if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+            return null;
+        }
+
+        function isInReportDateRange(dateStr) {
+            if (!reportDateFrom && !reportDateTo) return true;
+            const ymd = parseIdDateToYMD(dateStr);
+            if (!ymd) return true;
+            if (reportDateFrom && ymd < reportDateFrom) return false;
+            if (reportDateTo && ymd > reportDateTo) return false;
+            return true;
+        }
+
+        function resetReportDateFilter() {
+            reportDateFrom = '';
+            reportDateTo = '';
+            renderPage();
+        }
+
+        function renderReportToolbar(titleLabel) {
+            const rangeText = (reportDateFrom || reportDateTo)
+                ? `${reportDateFrom || 'Awal'} s/d ${reportDateTo || 'Sekarang'}`
+                : 'Semua Waktu';
+            return `
+                <div class="bg-white p-4 rounded-3xl border border-slate-200 flex flex-wrap items-end justify-between gap-3">
+                    <div class="flex flex-wrap items-end gap-2.5">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Dari Tanggal</label>
+                            <input type="date" value="${reportDateFrom}" onchange="reportDateFrom=this.value; renderPage()" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Sampai Tanggal</label>
+                            <input type="date" value="${reportDateTo}" onchange="reportDateTo=this.value; renderPage()" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        ${(reportDateFrom || reportDateTo) ? `<button onclick="resetReportDateFilter()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">Reset</button>` : ''}
+                        <div class="text-[11px] text-slate-500 font-semibold pb-2">Filter: <b class="text-indigo-600">${rangeText}</b></div>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="exportCurrentReportExcel('${titleLabel}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5">
+                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Export Excel
+                        </button>
+                        <button onclick="exportCurrentReportPDF('${titleLabel}')" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold flex items-center gap-1.5">
+                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Export PDF
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function exportCurrentReportExcel(titleLabel) {
+            if (typeof XLSX === 'undefined') return showToast('Library Excel belum siap.', 'error');
+            const tables = document.querySelectorAll('#reportExportArea table');
+            if (!tables.length) return showToast('Tidak ada tabel laporan untuk diekspor.', 'error');
+            const wb = XLSX.utils.book_new();
+            tables.forEach((tbl, i) => {
+                const ws = XLSX.utils.table_to_sheet(tbl);
+                XLSX.utils.book_append_sheet(wb, ws, `Laporan_${i + 1}`);
+            });
+            const fname = `Laporan-${titleLabel.replace(/\s+/g, '-')}-${reportDateFrom || 'all'}_${reportDateTo || 'all'}.xlsx`;
+            XLSX.writeFile(wb, fname);
+            showToast(`Laporan Excel berhasil diunduh!`, 'success');
+        }
+
+        function exportCurrentReportPDF(titleLabel) {
+            const area = document.getElementById('reportExportArea');
+            if (!area) return showToast('Area laporan tidak ditemukan.', 'error');
+            const owner = db.users.find(u => u.id === (currentUser.ownerId || currentUser.id)) || currentUser;
+            const storeName = owner.storeName || 'KasirPro';
+            const rangeText = (reportDateFrom || reportDateTo)
+                ? `${reportDateFrom || 'Awal'} s/d ${reportDateTo || 'Sekarang'}`
+                : 'Semua Waktu';
+            const w = window.open('', '_blank');
+            if (!w) return showToast('Izinkan popup browser untuk mencetak/simpan PDF.', 'error');
+            w.document.write(`
+                <!DOCTYPE html>
+                <html lang="id">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>Laporan ${titleLabel} - ${storeName}</title>
+                    <style>
+                        body { font-family: 'Inter', Arial, sans-serif; padding: 24px; color: #1e293b; }
+                        h1 { margin: 0 0 4px 0; font-size: 20px; }
+                        .meta { font-size: 12px; color: #64748b; margin-bottom: 18px; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 11px; }
+                        th, td { border: 1px solid #cbd5e1; padding: 7px 9px; text-align: left; }
+                        th { background: #f1f5f9; text-transform: uppercase; font-size: 10px; }
+                        button { display: none !important; }
+                        @media print { body { padding: 0; } }
+                    </style>
+                </head>
+                <body>
+                    <h1>${storeName} — Laporan ${titleLabel}</h1>
+                    <div class="meta">Rentang Waktu: <b>${rangeText}</b> • Dicetak: ${new Date().toLocaleString('id-ID')}</div>
+                    ${area.innerHTML}
+                    <script>window.onload = function(){ window.print(); }<\/script>
+                </body>
+                </html>
+            `);
+            w.document.close();
+        }
+
         function renderReports() {
             const myCashierIds = db.users
                 .filter(u => u.role === 'kasir' && u.ownerId === currentUser.id)
@@ -1819,21 +2144,23 @@
 
             const branchFilter = (bId) => activeBranch === 'all' || !bId || bId === activeBranch;
 
-            const visibleSales = currentUser.role === 'admin'
+            const visibleSales = (currentUser.role === 'admin'
                 ? (db.sales || []).filter(s => branchFilter(s.branchId))
                 : currentUser.role === 'mitra'
                 ? (db.sales || []).filter(s => (s.userId === currentUser.id || myCashierIds.includes(s.userId)) && branchFilter(s.branchId))
-                : (db.sales || []).filter(s => s.userId === currentUser.id);
+                : (db.sales || []).filter(s => s.userId === currentUser.id)
+            ).filter(s => isInReportDateRange(s.date));
 
             const activeSales = visibleSales.filter(s => s.status !== 'cancelled');
             const totalOmzet = activeSales.reduce((s, x) => s + Number(x.total || 0), 0);
             const pendingCancels = visibleSales.filter(s => s.status === 'cancel_requested').length;
 
-            const visibleDigital = currentUser.role === 'admin'
+            const visibleDigital = (currentUser.role === 'admin'
                 ? (db.digitalTx || [])
                 : currentUser.role === 'mitra'
                 ? (db.digitalTx || []).filter(d => d.userId === currentUser.id || myCashierIds.includes(d.userId))
-                : (db.digitalTx || []).filter(d => d.userId === currentUser.id);
+                : (db.digitalTx || []).filter(d => d.userId === currentUser.id)
+            ).filter(d => isInReportDateRange(d.date));
             const totalDigital = visibleDigital.reduce((s, x) => s + Number(x.price || 0), 0);
 
             const visibleProducts = (db.products || []).filter(p =>
@@ -1845,27 +2172,44 @@
                 : currentUser.role === 'mitra'
                 ? (db.cashShifts || []).filter(s => s.userId === currentUser.id || myCashierIds.includes(s.userId))
                 : (db.cashShifts || []).filter(s => s.userId === currentUser.id)
-            ).filter(s => branchFilter(s.branchId));
+            ).filter(s => branchFilter(s.branchId) && isInReportDateRange(s.closedAt || s.openedAt));
 
-            const visibleMutations = currentUser.role === 'admin'
+            const visibleMutations = (currentUser.role === 'admin'
                 ? (db.cashMutations || [])
                 : currentUser.role === 'mitra'
                 ? (db.cashMutations || []).filter(m => m.userId === currentUser.id || myCashierIds.includes(m.userId))
-                : (db.cashMutations || []).filter(m => m.userId === currentUser.id);
+                : (db.cashMutations || []).filter(m => m.userId === currentUser.id)
+            ).filter(m => isInReportDateRange(m.date));
+
+            const reportTitlesMap = {
+                penjualan: 'Penjualan',
+                arasseopay: 'Riwayat ArasseoPay',
+                saldo_kasir: 'Riwayat Saldo Kasir',
+                terlaris: 'Produk Terlaris',
+                stok_menipis: 'Stok Menipis',
+                tutup_kasir: 'Riwayat Tutup Kasir',
+                saldo_mutasi: 'Riwayat Saldo & Mutasi',
+                omzet_laba: 'Omzet & Laba Rugi',
+                aset: 'Laporan Aset'
+            };
+            const curTitle = reportTitlesMap[reportSubTab] || 'Laporan';
+            const toolbarHtml = renderReportToolbar(curTitle);
+            let bodyHtml = '';
 
             // ---------- 0A. RIWAYAT PENGGUNAAN ARASSEOPAY ----------
             if (reportSubTab === 'arasseopay') {
-                const visibleDeposits = currentUser.role === 'admin'
+                const visibleDeposits = (currentUser.role === 'admin'
                     ? (db.deposits || [])
                     : currentUser.role === 'mitra'
                     ? (db.deposits || []).filter(d => d.userId === currentUser.id)
-                    : [];
+                    : []
+                ).filter(d => isInReportDateRange(d.date));
                 const totalDepApproved = visibleDeposits.filter(d => d.status === 'approved').reduce((s, x) => s + Number(x.netAmount || x.totalAmount || 0), 0);
                 const liveBal = currentUser.role === 'admin'
                     ? Number(db.apiConfig.serverBalance || 0)
                     : Number((db.users.find(u => u.id === currentUser.id) || {}).balance || 0);
 
-                return `
+                bodyHtml = `
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div class="bg-white p-5 rounded-3xl border border-slate-200">
                             <div class="text-xs text-slate-500 font-bold">Sisa Saldo ArasseoPay</div>
@@ -1943,17 +2287,14 @@
                     </div>
                     ` : ''}
                 `;
-            }
-
-            // ---------- 0B. RIWAYAT SALDO KASIR ----------
-            if (reportSubTab === 'saldo_kasir') {
+            } else if (reportSubTab === 'saldo_kasir') {
                 const cashSalesList = activeSales.filter(s => s.method === 'Tunai');
                 const totalCashSales = cashSalesList.reduce((s, x) => s + Number(x.total || 0), 0);
                 const totalIn = visibleMutations.filter(m => m.type === 'in').reduce((s, x) => s + Number(x.amount || 0), 0);
                 const totalOut = visibleMutations.filter(m => m.type === 'out').reduce((s, x) => s + Number(x.amount || 0), 0);
                 const netKasir = totalCashSales + totalIn - totalOut;
 
-                return `
+                bodyHtml = `
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         <div class="bg-white p-5 rounded-3xl border border-slate-200">
                             <div class="text-xs text-slate-500 font-bold">Total Penjualan Tunai</div>
@@ -2027,10 +2368,7 @@
                         </table>
                     </div>
                 `;
-            }
-
-            // ---------- 1. PRODUK TERLARIS ----------
-            if (reportSubTab === 'terlaris') {
+            } else if (reportSubTab === 'terlaris') {
                 const map = {};
                 activeSales.forEach(s => {
                     (s.items || []).forEach(it => {
@@ -2040,7 +2378,7 @@
                     });
                 });
                 const ranked = Object.values(map).sort((a, b) => b.qty - a.qty);
-                return `
+                bodyHtml = `
                     <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
                         <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Laporan Produk Terlaris</div>
                         <table class="w-full text-left text-xs">
@@ -2065,10 +2403,7 @@
                         </table>
                     </div>
                 `;
-            }
-
-            // ---------- 2. STOK MENIPIS ----------
-            if (reportSubTab === 'stok_menipis') {
+            } else if (reportSubTab === 'stok_menipis') {
                 const lowList = visibleProducts.map(p => {
                     const stok = activeBranch === 'all'
                         ? Object.values(p.stocks || {}).reduce((a, b) => a + Number(b || 0), 0)
@@ -2076,7 +2411,7 @@
                     return { ...p, stok };
                 }).filter(p => p.stok <= 10).sort((a, b) => a.stok - b.stok);
 
-                return `
+                bodyHtml = `
                     <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
                         <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Laporan Stok Menipis (Stok ≤ 10)</div>
                         <table class="w-full text-left text-xs">
@@ -2103,11 +2438,8 @@
                         </table>
                     </div>
                 `;
-            }
-
-            // ---------- 3. RIWAYAT TUTUP KASIR ----------
-            if (reportSubTab === 'tutup_kasir') {
-                return `
+            } else if (reportSubTab === 'tutup_kasir') {
+                bodyHtml = `
                     <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
                         <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Riwayat Laporan Tutup Kasir (${visibleShifts.length})</div>
                         <table class="w-full text-left text-xs">
@@ -2142,13 +2474,10 @@
                         </table>
                     </div>
                 `;
-            }
-
-            // ---------- 4. RIWAYAT SALDO & MUTASI ----------
-            if (reportSubTab === 'saldo_mutasi') {
+            } else if (reportSubTab === 'saldo_mutasi') {
                 const totalIn = visibleMutations.filter(m => m.type === 'in').reduce((s, x) => s + Number(x.amount || 0), 0);
                 const totalOut = visibleMutations.filter(m => m.type === 'out').reduce((s, x) => s + Number(x.amount || 0), 0);
-                return `
+                bodyHtml = `
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div class="bg-white p-5 rounded-3xl border border-slate-200">
                             <div class="text-xs text-slate-500 font-bold">Total Kas Masuk Manual</div>
@@ -2186,10 +2515,7 @@
                         </table>
                     </div>
                 `;
-            }
-
-            // ---------- 5. OMZET & LABA/RUGI ----------
-            if (reportSubTab === 'omzet_laba') {
+            } else if (reportSubTab === 'omzet_laba') {
                 let totalHPP = 0;
                 activeSales.forEach(s => {
                     (s.items || []).forEach(it => {
@@ -2202,7 +2528,7 @@
                 const expManual = visibleMutations.filter(m => m.type === 'out').reduce((s, x) => s + Number(x.amount || 0), 0);
                 const labaBersih = labaKotor - expManual;
 
-                return `
+                bodyHtml = `
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         <div class="bg-white p-5 rounded-3xl border border-slate-200">
                             <div class="text-xs text-slate-500 font-bold">Total Omzet Toko</div>
@@ -2229,10 +2555,7 @@
                         <div class="flex justify-between py-2 text-sm font-extrabold"><span>Estimasi Laba Bersih</span><span class="${labaBersih >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${rupiah(labaBersih)}</span></div>
                     </div>
                 `;
-            }
-
-            // ---------- 6. LAPORAN ASET ----------
-            if (reportSubTab === 'aset') {
+            } else if (reportSubTab === 'aset') {
                 let totalQty = 0;
                 let totalModalAsset = 0;
                 let totalJualAsset = 0;
@@ -2249,7 +2572,7 @@
                     return { name: p.name, category: p.category, stok, hpp, price: p.price, nilaiModal, nilaiJual };
                 });
 
-                return `
+                bodyHtml = `
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div class="bg-white p-5 rounded-3xl border border-slate-200">
                             <div class="text-xs text-slate-500 font-bold">Total Unit Stok</div>
@@ -2290,10 +2613,9 @@
                         </table>
                     </div>
                 `;
-            }
-
+            } else {
             // ---------- DEFAULT: PENJUALAN ----------
-            return `
+            bodyHtml = `
                 <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
                     <div class="bg-white p-5 rounded-3xl border border-slate-200">
                         <div class="text-xs text-slate-500 font-bold">Total Penjualan Toko</div>
@@ -2396,6 +2718,8 @@
                     </table>
                 </div>
             `;
+            }
+            return `${toolbarHtml}<div id="reportExportArea" class="space-y-5">${bodyHtml}</div>`;
         }
 
         function openDigitalReceiptModal(txId) {
