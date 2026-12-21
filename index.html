@@ -145,7 +145,7 @@
                         <i data-lucide="map-pin" class="w-3.5 h-3.5 text-indigo-600 absolute left-3 pointer-events-none"></i>
                         <select id="branchSelect" onchange="changeActiveBranch(this.value)" class="pl-8 pr-7 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-[160px] sm:max-w-[200px] truncate"></select>
                     </div>
-                    <button id="notifBellBtn" onclick="openNotifModal()" class="relative p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hidden">
+                    <button id="notifBellBtn" onclick="openNotifModal(false)" class="relative p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hidden">
                         <i data-lucide="bell" class="w-4 h-4"></i>
                         <span id="notifBadge" class="absolute -top-1 -right-1 bg-rose-500 text-white text-[10px] font-extrabold rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center hidden">0</span>
                     </button>
@@ -293,6 +293,7 @@
         let activeBranch = currentUser && currentUser.role === 'kasir' ? currentUser.branchId : 'all';
         let posTab = 'fisik';
         let catalogTab = 'fisik';
+        let reportTab = 'ringkasan';
         let selectedDigitalCat = 'pulsa';
         let selectedDigitalCode = 'T5';
         let digitalSearch = '';
@@ -471,7 +472,6 @@
                     return;
                 }
 
-                // Wajib ada result === 'success' DAN kode referensi resmi (trxid / sn / ref_id / refid) dari PortalPulsa
                 const serverRef = data && (data.trxid || data.sn || data.ref_id || data.refid);
                 if (data && data.result === 'success' && serverRef) {
                     if (liveUser && liveUser.role === 'mitra') {
@@ -502,7 +502,6 @@
                     const errMsg = (data && data.message)
                         ? String(data.message)
                         : 'Server PortalPulsa tidak mengembalikan ID Transaksi/SN resmi. Transaksi tidak diproses.';
-                    // Catat sebagai GAGAL dari respon PortalPulsa jika ada respon JSON dari server
                     if (data) {
                         db.digitalTx = db.digitalTx || [];
                         db.digitalTx.unshift({
@@ -1531,20 +1530,25 @@
             if (!u) return;
             openModal(`Tambah Saldo: ${u.name}`, `
                 <form onsubmit="saveAddBalance(event, '${userId}')" class="space-y-3">
+                    <div class="text-xs text-slate-500">Saldo saat ini: <b class="text-emerald-600">${rupiah(u.balance)}</b></div>
                     <input id="abAmount" type="number" required min="1" placeholder="Nominal (Rp)" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
                     <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs">Tambahkan Saldo</button>
                 </form>
             `);
         }
 
-        function saveAddBalance(e, userId) {
+        async function saveAddBalance(e, userId) {
             e.preventDefault();
+            const amt = Number(document.getElementById('abAmount').value || 0);
+            if (amt <= 0) return showToast('Nominal tidak valid!', 'error');
             const u = db.users.find(x => x.id === userId);
-            if (u) u.balance = Number(u.balance || 0) + Number(document.getElementById('abAmount').value || 0);
-            saveDB();
+            if (!u) return showToast('Akun mitra tidak ditemukan!', 'error');
+            u.balance = Number(u.balance || 0) + amt;
+            saveDB(false);
+            await pushToCloudSilent();
             closeModal();
             renderPage();
-            showToast('Saldo Mitra berhasil ditambahkan!', 'success');
+            showToast(`Saldo ${u.name} bertambah ${rupiah(amt)}!`, 'success');
         }
 
         function deleteUser(id) {
@@ -1894,7 +1898,7 @@
             }
         }
 
-        // ======================== 8. LAPORAN ========================
+        // ======================== 8. LAPORAN (SUB-MENU TAB DI ATAS) ========================
         function renderReports() {
             const myCashierIds = db.users
                 .filter(u => u.role === 'kasir' && u.ownerId === currentUser.id)
@@ -1910,7 +1914,6 @@
             const totalOmzet = activeSales.reduce((s, x) => s + Number(x.total || 0), 0);
             const pendingCancels = visibleSales.filter(s => s.status === 'cancel_requested').length;
 
-            // Hanya tampilkan riwayat PPOB yang benar-benar tersinkron dari respon resmi PortalPulsa
             const visibleDigital = (currentUser.role === 'admin'
                 ? (db.digitalTx || [])
                 : currentUser.role === 'mitra'
@@ -1921,8 +1924,16 @@
                 .filter(d => (d.status || '').toUpperCase() === 'SUKSES')
                 .reduce((s, x) => s + Number(x.price || 0), 0);
 
-            return `
-                <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+            const subMenuTabs = `
+                <div class="flex flex-wrap gap-2 bg-white p-1.5 rounded-2xl border border-slate-200">
+                    <button onclick="reportTab='ringkasan'; renderPage()" class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${reportTab === 'ringkasan' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}">Ringkasan</button>
+                    <button onclick="reportTab='toko'; renderPage()" class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${reportTab === 'toko' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}">Transaksi Toko (${visibleSales.length})</button>
+                    <button onclick="reportTab='digital'; renderPage()" class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${reportTab === 'digital' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}">Transaksi Digital (${visibleDigital.length})</button>
+                </div>
+            `;
+
+            const summaryCards = `
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <div class="bg-white p-5 rounded-3xl border border-slate-200">
                         <div class="text-xs text-slate-500 font-bold">Total Penjualan Toko</div>
                         <div class="text-2xl font-extrabold text-indigo-600 mt-1">${rupiah(totalOmzet)}</div>
@@ -1940,7 +1951,9 @@
                         <div class="text-2xl font-extrabold text-amber-600 mt-1">${pendingCancels}</div>
                     </div>
                 </div>
+            `;
 
+            const tableToko = `
                 <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
                     <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Riwayat Transaksi Produk Toko (POS)</div>
                     <table class="w-full text-left text-xs">
@@ -1985,7 +1998,9 @@
                         </tbody>
                     </table>
                 </div>
+            `;
 
+            const tableDigital = `
                 <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
                     <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Riwayat Transaksi Produk Digital (PPOB — Tersinkron PortalPulsa)</div>
                     <table class="w-full text-left text-xs">
@@ -2025,6 +2040,10 @@
                     </table>
                 </div>
             `;
+
+            if (reportTab === 'toko') return subMenuTabs + tableToko;
+            if (reportTab === 'digital') return subMenuTabs + tableDigital;
+            return subMenuTabs + summaryCards;
         }
 
         function openDigitalReceiptModal(txId) {
@@ -2608,10 +2627,18 @@
             openModal('Instruksi Transfer', `<div class="bg-emerald-600 text-white rounded-2xl p-5 text-xs space-y-2"><div class="text-xl font-extrabold">${rupiah(totalAmount)}</div><div>${bank.name} — ${bank.number} (${bank.owner})</div></div>`);
         }
 
-        async function openNotifModal() {
-            if (db.apiConfig.syncUrl) await pullFromCloud(true);
-            db.notifications.forEach(n => { if (n.status !== 'pending') n.read = true; });
-            saveDB();
+        async function openNotifModal(skipPull = false) {
+            if (!skipPull && db.apiConfig.syncUrl) {
+                await pullFromCloud(true);
+            }
+            let changed = false;
+            db.notifications.forEach(n => {
+                if (n.status !== 'pending' && !n.read) {
+                    n.read = true;
+                    changed = true;
+                }
+            });
+            if (changed) saveDB(true);
             updateNotifBadge();
             openModal('Notifikasi Super Admin', `
                 <div class="space-y-3 max-h-[60vh] overflow-y-auto">
@@ -2624,36 +2651,44 @@
                                     <button onclick="approveTopupNotif('${n.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">Setujui</button>
                                     <button onclick="rejectTopupNotif('${n.id}')" class="px-3 py-1.5 rounded-lg bg-rose-100 text-rose-700 font-bold">Tolak</button>
                                 </div>
-                            ` : ''}
+                            ` : n.type === 'topup' ? `<div class="font-bold text-[10px] uppercase ${n.status === 'approved' ? 'text-emerald-600' : 'text-rose-500'}">Status: ${n.status === 'approved' ? 'Disetujui' : 'Ditolak'}</div>` : ''}
                         </div>
                     `).join('')}
                 </div>
             `);
         }
 
-        function approveTopupNotif(id) {
+        async function approveTopupNotif(id) {
             const n = db.notifications.find(x => x.id === id);
             if (!n || n.status !== 'pending') return;
             n.status = 'approved';
             n.read = true;
             const u = db.users.find(x => x.id === n.userId);
-            if (u) u.balance = Number(u.balance || 0) + Number(n.amount || 0);
+            if (u) {
+                u.balance = Number(u.balance || 0) + Number(n.amount || 0);
+            }
             const d = db.deposits.find(x => x.id === n.depId);
             if (d) d.status = 'approved';
-            saveDB();
+            saveDB(false);
+            await pushToCloudSilent();
             updateNotifBadge();
-            openNotifModal();
-            showToast('Deposit disetujui!', 'success');
+            openNotifModal(true);
+            renderPage();
+            showToast(u ? `Deposit disetujui! Saldo ${u.name} menjadi ${rupiah(u.balance)}.` : 'Deposit disetujui!', 'success');
         }
 
-        function rejectTopupNotif(id) {
+        async function rejectTopupNotif(id) {
             const n = db.notifications.find(x => x.id === id);
             if (!n || n.status !== 'pending') return;
             n.status = 'rejected';
             n.read = true;
-            saveDB();
+            const d = db.deposits.find(x => x.id === n.depId);
+            if (d) d.status = 'rejected';
+            saveDB(false);
+            await pushToCloudSilent();
             updateNotifBadge();
-            openNotifModal();
+            openNotifModal(true);
+            showToast('Deposit ditolak.', 'info');
         }
 
         // ======================== HELPER & AUTH ========================
