@@ -310,8 +310,16 @@
         let showPins = {};
         let cart = [];
 
+        function getDigitalTargetValue() {
+            const desk = document.getElementById('digTarget');
+            const mob = document.getElementById('digTargetMobile');
+            const deskVal = desk ? desk.value.trim() : '';
+            const mobVal = mob ? mob.value.trim() : '';
+            return mobVal || deskVal;
+        }
+
         function openConfirmDigitalTx(code) {
-            const target = (document.getElementById('digTarget').value || '').trim();
+            const target = getDigitalTargetValue();
             if (!target) return showToast('Masukkan nomor tujuan terlebih dahulu!', 'error');
             const dp = db.digitalProducts.find(p => p.code === code);
             if (!dp) return showToast('Pilih produk terlebih dahulu!', 'error');
@@ -383,9 +391,11 @@
             try {
                 const dp = db.digitalProducts.find(p => p.code === code);
                 const isPLN = dp && dp.cat === 'pln';
+                const liveUser = db.users.find(u => u.id === currentUser.id) || currentUser;
+                const fallbackPhone = (liveUser && liveUser.phone) ? String(liveUser.phone).replace(/[^0-9]/g, '') : '081234567890';
                 const payload = isPLN
-                    ? { inquiry: 'PLN', code: code, idcust: target }
-                    : { inquiry: 'C', code: code, phone: target, idcust: target };
+                    ? { inquiry: 'PLN', code: code, idcust: target, phone: fallbackPhone || '081234567890', trxid_api: 'CEK-' + Date.now() }
+                    : { inquiry: 'C', code: code, phone: target, idcust: target, trxid_api: 'CEK-' + Date.now() };
 
                 const res = await fetch(cfg.proxyUrl, {
                     method: 'POST',
@@ -431,7 +441,7 @@
         }
 
         async function submitDigitalTx(code, passedTarget) {
-            const target = (passedTarget || (document.getElementById('digTarget') ? document.getElementById('digTarget').value : '') || '').trim();
+            const target = (passedTarget || getDigitalTargetValue() || '').trim();
             if (!target) return showToast('Masukkan nomor tujuan terlebih dahulu!', 'error');
             const dp = db.digitalProducts.find(p => p.code === code);
             if (!dp) return showToast('Pilih produk terlebih dahulu!', 'error');
@@ -694,7 +704,14 @@
                         <h3 class="font-extrabold text-sm text-slate-800">Proses Transaksi Digital</h3>
                         <div>
                             <label class="block text-[11px] font-bold text-slate-500 mb-1">Nomor Tujuan / ID Pelanggan</label>
-                            <input id="digTarget" type="text" placeholder="0812xxxx / No Meter PLN" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <div class="flex gap-2">
+                                <input id="digTarget" type="text" oninput="const m=document.getElementById('digTargetMobile'); if(m) m.value=this.value;" placeholder="0812xxxx / No Meter PLN" class="flex-1 min-w-0 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <button type="button" onclick="quickCheckRecipientName('${selected ? selected.code : ''}')" class="px-3.5 py-2.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-700 font-extrabold text-xs whitespace-nowrap shrink-0 transition">Cek Nama</button>
+                            </div>
+                        </div>
+                        <div id="quickRecipientBox" class="hidden px-3.5 py-2.5 rounded-xl bg-sky-50 border border-sky-200 text-xs flex items-center justify-between gap-2">
+                            <span class="text-slate-500 font-semibold">Penerima:</span>
+                            <b id="quickRecipientText" class="text-emerald-700 text-right truncate"></b>
                         </div>
                         ${selected ? `
                             <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-100">
@@ -714,7 +731,7 @@
                     </div>
                 </div>
 
-                <!-- Bar Melayang Bawah Khusus HP: Input Nomor PPOB + Proses + Keranjang Checkout -->
+                <!-- Bar Melayang Bawah Khusus HP: Input Nomor PPOB + Cek Nama + Proses + Keranjang Checkout -->
                 <div class="fixed bottom-0 left-0 right-0 z-30 lg:hidden bg-white/95 backdrop-blur border-t border-slate-200 p-3 shadow-[0_-10px_28px_rgba(15,23,42,0.14)]">
                     <div class="max-w-lg mx-auto space-y-2.5">
                         ${selected ? `
@@ -726,8 +743,13 @@
                                 <span class="font-extrabold text-indigo-700 shrink-0">${rupiah(selected.sellPrice)}</span>
                             </div>
                         ` : ''}
+                        <div id="quickRecipientBoxMobile" class="hidden px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] flex items-center justify-between gap-2">
+                            <span class="text-slate-500 font-semibold">Penerima:</span>
+                            <b id="quickRecipientTextMobile" class="text-emerald-700 text-right truncate"></b>
+                        </div>
                         <div class="flex gap-2">
-                            <input id="digTarget" type="text" placeholder="Nomor Tujuan / ID PLN..." class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <input id="digTargetMobile" type="text" oninput="const d=document.getElementById('digTarget'); if(d) d.value=this.value;" placeholder="Nomor Tujuan / ID PLN..." class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <button type="button" onclick="quickCheckRecipientName('${selected ? selected.code : ''}')" class="px-3 py-2.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-700 font-extrabold text-[11px] whitespace-nowrap shrink-0">Cek Nama</button>
                             <button onclick="openConfirmDigitalTx('${selected ? selected.code : ''}')" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs whitespace-nowrap shrink-0">Kirim</button>
                         </div>
                         <div class="flex items-center gap-2">
@@ -974,8 +996,7 @@
             renderPage();
         }
         function addDigitalToCart(code) {
-            const targetEl = document.getElementById('digTarget');
-            const target = (targetEl ? targetEl.value : '').trim();
+            const target = getDigitalTargetValue();
             if (!target) return showToast('Masukkan nomor tujuan terlebih dahulu sebelum memasukkan ke keranjang!', 'error');
             const dp = (db.digitalProducts || []).find(p => p.code === code);
             if (!dp) return showToast('Pilih produk digital terlebih dahulu!', 'error');
@@ -993,7 +1014,10 @@
                 qty: 1,
                 type: 'digital'
             });
-            if (targetEl) targetEl.value = '';
+            const dEl = document.getElementById('digTarget');
+            const mEl = document.getElementById('digTargetMobile');
+            if (dEl) dEl.value = '';
+            if (mEl) mEl.value = '';
             renderPage();
             showToast(`${dp.name} (${target}) ditambahkan ke keranjang!`, 'success');
         }
@@ -1087,18 +1111,7 @@
                     id: 'reports',
                     label: 'Laporan',
                     icon: 'bar-chart-3',
-                    roles: ['admin', 'mitra', 'kasir'],
-                    children: [
-                        { sub: 'penjualan', label: 'Penjualan' },
-                        { sub: 'arasseopay', label: 'Riwayat ArasseoPay' },
-                        { sub: 'saldo_kasir', label: 'Riwayat Saldo Kasir' },
-                        { sub: 'terlaris', label: 'Produk Terlaris' },
-                        { sub: 'stok_menipis', label: 'Stok Menipis' },
-                        { sub: 'tutup_kasir', label: 'Riwayat Tutup Kasir' },
-                        { sub: 'saldo_mutasi', label: 'Riwayat Saldo & Mutasi' },
-                        { sub: 'omzet_laba', label: 'Omzet & Laba/Rugi' },
-                        { sub: 'aset', label: 'Laporan Aset' }
-                    ]
+                    roles: ['admin', 'mitra', 'kasir']
                 },
                 { id: 'cashHistory', label: 'Saldo Kasir', icon: 'wallet', roles: ['admin', 'mitra', 'kasir'] },
                 { id: 'chatAdmin', label: currentUser.role === 'admin' ? 'Pesan / Chat' : (currentUser.role === 'kasir' ? 'Chat Admin Mitra' : 'Chat Super Admin'), icon: 'message-circle', roles: ['admin', 'mitra', 'kasir'] },
@@ -1106,26 +1119,12 @@
                 { id: 'api', label: 'Pengaturan API H2H', icon: 'settings', roles: ['admin'] }
             ];
             const nav = document.getElementById('sidebarNav');
-            nav.innerHTML = items.filter(i => i.roles.includes(currentUser.role)).map(i => {
-                const isActive = activePage === i.id;
-                let html = `
-                    <button onclick="goPage('${i.id}')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-xs transition ${isActive ? 'bg-indigo-50 text-indigo-600' : 'text-slate-600 hover:bg-slate-50'}">
-                        <i data-lucide="${i.icon}" class="w-4 h-4"></i>
-                        <span class="flex-1 text-left">${i.label}</span>
-                        ${i.children ? `<i data-lucide="chevron-down" class="w-3.5 h-3.5 ${isActive ? 'rotate-180' : ''} transition-transform"></i>` : ''}
-                    </button>
-                `;
-                if (i.children && isActive) {
-                    html += `<div class="ml-5 pl-3 border-l-2 border-indigo-100 space-y-1 my-1">` +
-                        i.children.map(ch => `
-                            <button onclick="goReportSub('${ch.sub}')" class="w-full text-left px-3 py-1.5 rounded-lg text-[11px] font-bold transition ${reportSubTab === ch.sub ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'}">
-                                ${ch.label}
-                            </button>
-                        `).join('') +
-                    `</div>`;
-                }
-                return html;
-            }).join('') + (currentUser.role === 'kasir' ? `
+            nav.innerHTML = items.filter(i => i.roles.includes(currentUser.role)).map(i => `
+                <button onclick="goPage('${i.id}')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-xs transition ${activePage === i.id ? 'bg-indigo-50 text-indigo-600' : 'text-slate-600 hover:bg-slate-50'}">
+                    <i data-lucide="${i.icon}" class="w-4 h-4"></i>
+                    <span>${i.label}</span>
+                </button>
+            `).join('') + (currentUser.role === 'kasir' ? `
                 <div class="pt-3 mt-3 border-t border-slate-100">
                     <button onclick="toggleSidebar(false); openCloseCashierModal()" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-extrabold text-xs bg-rose-50 text-rose-600 hover:bg-rose-100 transition">
                         <i data-lucide="log-out" class="w-4 h-4"></i>
@@ -1136,21 +1135,8 @@
             if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
         }
 
-        function goReportSub(sub) {
-            reportSubTab = sub;
-            activePage = 'reports';
-            toggleSidebar(false);
-            renderSidebar();
-            renderPage();
-        }
-
         function goPage(page) {
-            if (page === 'digital') {
-                activePage = 'pos';
-                posTab = 'digital';
-            } else {
-                activePage = page;
-            }
+            activePage = page;
             toggleSidebar(false);
             renderSidebar();
             renderPage();
@@ -1159,6 +1145,88 @@
                     if (ok) {
                         updateNotifBadge();
                         renderPage();
+                    }
+                });
+            }
+        }
+
+        function onManageDigSearch(val) {
+            manageDigSearch = val;
+            renderPage();
+            const el = document.getElementById('manageDigSearchInput');
+            if (el) {
+                el.focus();
+                el.setSelectionRange(el.value.length, el.value.length);
+            }
+        }
+
+        async function quickCheckRecipientName(code) {
+            const target = getDigitalTargetValue();
+            if (!target) return showToast('Masukkan nomor tujuan terlebih dahulu!', 'error');
+            if (!code) return showToast('Pilih produk terlebih dahulu!', 'error');
+            const cfg = db.apiConfig;
+            if (!cfg.proxyUrl || !cfg.userId || !cfg.key || !cfg.secret) {
+                return showToast('Lengkapi konfigurasi API di Pengaturan API H2H untuk cek nama!', 'error');
+            }
+
+            const boxes = [
+                { box: document.getElementById('quickRecipientBox'), text: document.getElementById('quickRecipientText') },
+                { box: document.getElementById('quickRecipientBoxMobile'), text: document.getElementById('quickRecipientTextMobile') }
+            ];
+            boxes.forEach(({ box, text }) => {
+                if (box) box.classList.remove('hidden');
+                if (text) {
+                    text.className = 'text-slate-500 text-right font-semibold';
+                    text.textContent = 'Mengecek...';
+                }
+            });
+
+            try {
+                const dp = (db.digitalProducts || []).find(p => p.code === code);
+                const isPLN = dp && dp.cat === 'pln';
+                const liveUser = db.users.find(u => u.id === currentUser.id) || currentUser;
+                const fallbackPhone = (liveUser && liveUser.phone) ? String(liveUser.phone).replace(/[^0-9]/g, '') : '081234567890';
+                const payload = isPLN
+                    ? { inquiry: 'PLN', code: code, idcust: target, phone: fallbackPhone || '081234567890', trxid_api: 'CEK-' + Date.now() }
+                    : { inquiry: 'C', code: code, phone: target, idcust: target, trxid_api: 'CEK-' + Date.now() };
+
+                const res = await fetch(cfg.proxyUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userId: cfg.userId,
+                        key: cfg.key,
+                        secret: cfg.secret,
+                        payload
+                    })
+                });
+                const rawText = await res.text();
+                let data = null;
+                try { data = JSON.parse(rawText); } catch (e) {}
+
+                const candidate = data && (data.nama || data.name || data.customer_name);
+                if (data && data.result === 'success' && (candidate || data.message)) {
+                    const msg = String(candidate || data.message);
+                    boxes.forEach(({ text }) => {
+                        if (text) {
+                            text.className = 'text-emerald-700 text-right font-extrabold truncate';
+                            text.textContent = msg;
+                        }
+                    });
+                } else {
+                    const errMsg = (data && data.message) ? String(data.message) : `Cek nama belum didukung untuk kode ${code}.`;
+                    boxes.forEach(({ text }) => {
+                        if (text) {
+                            text.className = 'text-rose-600 text-right font-bold truncate';
+                            text.textContent = errMsg;
+                        }
+                    });
+                }
+            } catch (err) {
+                boxes.forEach(({ text }) => {
+                    if (text) {
+                        text.className = 'text-rose-600 text-right font-bold truncate';
+                        text.textContent = 'Gagal menghubungi server proxy.';
                     }
                 });
             }
