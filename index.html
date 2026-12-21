@@ -979,25 +979,21 @@
         function openFloatingCartModal() {
             const total = cart.reduce((s, item) => s + (item.price * item.qty), 0);
             openModal('Keranjang Belanja', `
-                <div class="space-y-4">
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-bold text-slate-500">${cart.reduce((s, i) => s + Number(i.qty || 0), 0)} item dipilih</span>
-                        <button onclick="cart=[]; closeModal(); renderPage()" class="text-xs font-bold text-rose-500 hover:underline">Kosongkan</button>
-                    </div>
+                <div class="space-y-4 text-xs">
                     <div class="space-y-2 max-h-60 overflow-y-auto">
-                        ${cart.length === 0 ? `<div class="text-center py-6 text-xs text-slate-400">Keranjang masih kosong.</div>` : cart.map((item, idx) => `
-                            <div class="flex flex-col gap-1.5 p-3 rounded-xl bg-slate-50 text-xs">
+                        ${cart.length === 0 ? `<div class="text-center py-8 text-slate-400">Keranjang masih kosong.</div>` : cart.map((item, idx) => `
+                            <div class="flex flex-col gap-1.5 p-2.5 rounded-xl bg-slate-50">
                                 <div class="flex items-center justify-between gap-2">
                                     <div class="min-w-0">
                                         <div class="font-bold text-slate-800 truncate">${item.name}</div>
                                         <div class="text-slate-500">${rupiah(item.price)} x ${item.qty}</div>
                                     </div>
-                                    <button onclick="cart.splice(${idx},1); if(cart.length===0){closeModal();}else{openFloatingCartModal();} renderPage()" class="text-rose-500 font-bold shrink-0">Hapus</button>
+                                    <button onclick="cart.splice(${idx},1); closeModal(); renderPage(); if(cart.length>0) openFloatingCartModal();" class="text-rose-500 font-bold shrink-0">Hapus</button>
                                 </div>
                                 ${item.type === 'digital' ? `
                                     <div class="flex items-center gap-2 pt-1.5 border-t border-slate-200/70">
                                         <label class="text-[10px] font-bold text-slate-500 whitespace-nowrap">Atur Harga Jual:</label>
-                                        <input type="number" min="0" value="${item.price}" onchange="updateCartItemPrice(${idx}, this.value, true)" class="w-full px-2.5 py-1 rounded-lg border border-indigo-200 bg-white text-xs font-extrabold text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                        <input type="number" min="0" value="${item.price}" onchange="updateCartItemPrice(${idx}, this.value); openFloatingCartModal();" class="w-full px-2.5 py-1 rounded-lg border border-indigo-200 bg-white text-xs font-extrabold text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                                     </div>
                                 ` : ''}
                             </div>
@@ -1013,42 +1009,37 @@
                             <option value="QRIS">QRIS</option>
                             <option value="Transfer">Transfer</option>
                         </select>
-                        <button onclick="checkoutPOS(document.getElementById('payMethodModal').value); closeModal();" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs">Selesaikan Transaksi</button>
+                        <button onclick="const m=document.getElementById('payMethodModal').value; closeModal(); checkoutPOS(m);" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs">Selesaikan Transaksi</button>
                     </div>
                 </div>
             `);
         }
 
-        function addToCart(id) {
-            const p = db.products.find(x => x.id === id);
-            if (!p) return;
-            const stok = activeBranch === 'all'
-                ? Object.values(p.stocks || {}).reduce((a, b) => a + Number(b || 0), 0)
-                : Number((p.stocks || {})[activeBranch] || 0);
-            if (stok <= 0) {
-                return showToast(`Stok "${p.name}" sedang kosong!`, 'error');
+        function addDigitalToCart(code) {
+            const target = getDigitalTargetValue();
+            if (!target) return showToast('Masukkan nomor tujuan terlebih dahulu!', 'error');
+            const dp = (db.digitalProducts || []).find(p => p.code === code);
+            if (!dp) return showToast('Pilih produk digital terlebih dahulu!', 'error');
+            const liveUser = db.users.find(u => u.id === currentUser.id) || currentUser;
+            if (liveUser.role === 'mitra' && (liveUser.balance || 0) < dp.sellPrice) {
+                return showToast('Saldo Mitra tidak mencukupi. Silakan Deposit Saldo!', 'error');
             }
-            const ex = cart.find(c => c.id === id && c.type !== 'digital');
-            if (ex) {
-                if (ex.qty + 1 > stok) {
-                    return showToast(`Stok "${p.name}" hanya tersisa ${stok}!`, 'error');
-                }
-                ex.qty++;
-            } else {
-                cart.push({ id: p.id, name: p.name, price: p.price, costPrice: Number(p.costPrice || 0), qty: 1, type: 'fisik' });
-            }
+            cart.push({
+                id: 'DIGCART-' + Date.now() + '-' + Math.floor(Math.random() * 100),
+                code: dp.code,
+                name: `[PPOB] ${dp.name} (${target})`,
+                target,
+                price: Number(dp.sellPrice || 0),
+                costPrice: Number(dp.basePrice || 0),
+                qty: 1,
+                type: 'digital',
+                alreadyPaid: false
+            });
             renderPage();
-        }
-        function updateCartItemPrice(idx, val, reopenModal = false) {
-            const newPrice = Math.max(0, Number(val || 0));
-            if (cart[idx]) {
-                cart[idx].price = newPrice;
-                renderPage();
-                if (reopenModal) openFloatingCartModal();
-            }
+            showToast(`${dp.name} masuk keranjang. Saat Checkout akan dikirim ke PortalPulsa.`, 'success');
         }
 
-        function checkoutPOS(overrideMethod) {
+        async function checkoutPOS(overrideMethod) {
             if (cart.length === 0) return showToast('Keranjang masih kosong!', 'error');
             const isAllBranches = activeBranch === 'all';
             const bId = isAllBranches ? (getAccessibleBranches()[0]?.id || 'b1') : activeBranch;
@@ -1062,6 +1053,74 @@
                     return showToast(`Checkout ditolak: stok "${item.name}" kosong atau tidak cukup (tersisa ${avail})!`, 'error');
                 }
             }
+
+            // Kirim semua item PPOB yang belum diproses ke API PortalPulsa terlebih dahulu
+            const pendingDigital = cart.filter(i => i.type === 'digital' && !i.alreadyPaid);
+            if (pendingDigital.length > 0) {
+                const cfg = db.apiConfig;
+                if (!cfg.proxyUrl || !cfg.userId || !cfg.key || !cfg.secret) {
+                    return showToast('Konfigurasi API PortalPulsa belum lengkap di Pengaturan API H2H!', 'error');
+                }
+                const liveUser = db.users.find(u => u.id === currentUser.id) || currentUser;
+                const totalDigPending = pendingDigital.reduce((s, it) => s + Number(it.price || 0), 0);
+                if (liveUser.role === 'mitra' && (liveUser.balance || 0) < totalDigPending) {
+                    return showToast('Saldo Mitra tidak mencukupi untuk memproses PPOB di keranjang!', 'error');
+                }
+
+                showToast('Mengirim transaksi PPOB ke server PortalPulsa...', 'info');
+                for (const item of pendingDigital) {
+                    const trxId = 'DIG-' + Date.now().toString().slice(-6);
+                    try {
+                        const res = await fetch(cfg.proxyUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                userId: cfg.userId,
+                                key: cfg.key,
+                                secret: cfg.secret,
+                                payload: {
+                                    inquiry: 'I',
+                                    code: item.code,
+                                    phone: item.target || '',
+                                    idcust: item.target || '',
+                                    trxid_api: trxId,
+                                    no: 1
+                                }
+                            })
+                        });
+                        const data = await res.json();
+                        if (!data || data.result !== 'success') {
+                            const errMsg = (data && data.message) ? String(data.message) : `PortalPulsa menolak transaksi ${item.code}.`;
+                            return showToast(errMsg, 'error');
+                        }
+                        if (liveUser && liveUser.role === 'mitra') {
+                            liveUser.balance = Math.max(0, Number(liveUser.balance || 0) - Number(item.price || 0));
+                        }
+                        const refSn = String(data.sn || data.trxid || data.ref_id || data.refid || trxId);
+                        db.digitalTx = db.digitalTx || [];
+                        db.digitalTx.unshift({
+                            id: trxId,
+                            date: new Date().toLocaleString('id-ID'),
+                            code: item.code,
+                            name: item.name,
+                            target: item.target || '-',
+                            price: item.price,
+                            userId: currentUser.id,
+                            userName: currentUser.name,
+                            ownerId: currentUser.ownerId || currentUser.id,
+                            status: 'SUKSES',
+                            sn: refSn,
+                            syncedPortalPulsa: true,
+                            note: data.message || 'Transaksi berhasil diproses oleh server PortalPulsa.'
+                        });
+                        item.alreadyPaid = true;
+                        item.id = trxId;
+                    } catch (err) {
+                        return showToast('Gagal menghubungi proxy PortalPulsa. Checkout PPOB dibatalkan.', 'error');
+                    }
+                }
+            }
+
             const total = cart.reduce((s, item) => s + (item.price * item.qty), 0);
             const methodEl = document.getElementById('payMethod');
             const method = overrideMethod || (methodEl ? methodEl.value : 'Tunai');
@@ -1075,30 +1134,7 @@
             }
             const shift = (db.activeShifts && db.activeShifts[currentUser.id]) || null;
             cart.forEach(item => {
-                if (item.type === 'digital') {
-                    // Cegah duplikasi & double potong saldo jika transaksi PPOB sudah sukses dikirim sebelumnya
-                    if (item.alreadyPaid) return;
-                    const liveUser = db.users.find(u => u.id === currentUser.id);
-                    if (liveUser && liveUser.role === 'mitra') {
-                        liveUser.balance = Math.max(0, Number(liveUser.balance || 0) - Number(item.price || 0));
-                    }
-                    db.digitalTx = db.digitalTx || [];
-                    db.digitalTx.unshift({
-                        id: 'DIG-' + Date.now().toString().slice(-6),
-                        date: new Date().toLocaleString('id-ID'),
-                        code: item.code,
-                        name: item.name,
-                        target: item.target || '-',
-                        price: item.price,
-                        userId: currentUser.id,
-                        userName: currentUser.name,
-                        ownerId: currentUser.ownerId || currentUser.id,
-                        status: 'SUKSES',
-                        sn: 'GABUNG-NOTA',
-                        note: 'Transaksi digabung dalam 1 nota POS.'
-                    });
-                    return;
-                }
+                if (item.type === 'digital') return;
                 const p = db.products.find(x => x.id === item.id);
                 if (p && p.stocks) {
                     if (isAllBranches) {
@@ -1136,7 +1172,7 @@
             cart = [];
             saveDB();
             renderPage();
-            showToast('Transaksi gabungan (1 Nota) berhasil disimpan!', 'success');
+            showToast('Transaksi berhasil diproses & disimpan!', 'success');
             openSaleDetailModal(newSaleId);
         }
 
@@ -2286,7 +2322,7 @@
                 : currentUser.role === 'mitra'
                 ? (db.digitalTx || []).filter(d => d.userId === currentUser.id || myCashierIds.includes(d.userId))
                 : (db.digitalTx || []).filter(d => d.userId === currentUser.id)
-            ).filter(d => isInReportDateRange(d.date));
+            ).filter(d => d.sn && d.sn !== 'GABUNG-NOTA' && isInReportDateRange(d.date));
             const totalDigital = visibleDigital.reduce((s, x) => s + Number(x.price || 0), 0);
 
             const visibleProducts = (db.products || []).filter(p =>
