@@ -823,7 +823,8 @@
                 cashHistory: 'Saldo Kasir',
                 chatAdmin: currentUser.role === 'admin' ? 'Pesan / Chat Masuk' : (currentUser.role === 'kasir' ? 'Chat Admin Mitra' : 'Chat Super Admin'),
                 profile: 'Profil & Toko',
-                api: 'Pengaturan API H2H'
+                settings: 'Pengaturan',
+                api: 'Pengaturan'
             };
             title.textContent = titles[activePage] || 'ArasseoPay';
 
@@ -838,7 +839,7 @@
             else if (activePage === 'cashHistory') main.innerHTML = renderCashHistory();
             else if (activePage === 'chatAdmin') main.innerHTML = renderChatAdmin();
             else if (activePage === 'profile') main.innerHTML = renderProfile();
-            else if (activePage === 'api') main.innerHTML = renderAPISettings();
+            else if (activePage === 'settings' || activePage === 'api') main.innerHTML = renderSettings();
 
             if (window.lucide) lucide.createIcons();
         }
@@ -1192,7 +1193,7 @@
                 { id: 'reports', label: 'Laporan', icon: 'bar-chart-3', roles: ['admin', 'mitra', 'kasir'] },
                 { id: 'chatAdmin', label: currentUser.role === 'admin' ? 'Pesan / Chat' : (currentUser.role === 'kasir' ? 'Chat Admin Mitra' : 'Chat Super Admin'), icon: 'message-circle', roles: ['admin', 'mitra', 'kasir'] },
                 { id: 'profile', label: 'Profil & Toko', icon: 'user-circle', roles: ['admin', 'mitra', 'kasir'] },
-                { id: 'api', label: 'Pengaturan API H2H', icon: 'settings', roles: ['admin'] }
+                { id: 'settings', label: 'Pengaturan', icon: 'settings', roles: ['admin'] }
             ];
             const nav = document.getElementById('sidebarNav');
             nav.innerHTML = items.filter(i => i.roles.includes(currentUser.role)).map(i => `
@@ -3849,13 +3850,155 @@
             showToast(`${type === 'in' ? 'Pemasukan' : 'Pengeluaran'} manual dicatat!`, 'success');
         }
 
-        // ======================== 9. PENGATURAN API H2H ========================
+        // ======================== 9. PENGATURAN & API H2H ========================
+        function renderSettings() {
+            return `
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+                    <div class="space-y-5">
+                        ${renderAPISettings()}
+                    </div>
+                    <div class="bg-white p-6 rounded-3xl border border-slate-200 space-y-4">
+                        <div>
+                            <h3 class="font-extrabold text-base text-slate-800 flex items-center gap-2">
+                                <i data-lucide="shield-alert" class="w-4 h-4 text-rose-600"></i>
+                                Zona Reset Data
+                            </h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Kelola dan reset data sistem secara selektif atau menyeluruh. Tindakan ini tidak dapat dibatalkan.</p>
+                        </div>
+
+                        <div class="space-y-3 text-xs">
+                            <div class="p-4 rounded-2xl border border-rose-200 bg-rose-50/60 flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <div class="font-extrabold text-rose-700">1. Reset Semua Data</div>
+                                    <div class="text-slate-600 text-[11px]">Menghapus seluruh transaksi, stok, cabang, produk, akun, & pengaturan kembali ke default awal.</div>
+                                </div>
+                                <button type="button" onclick="confirmResetAction('all')" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold shrink-0">Reset Semua</button>
+                            </div>
+
+                            <div class="p-4 rounded-2xl border border-amber-200 bg-amber-50/60 flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <div class="font-extrabold text-amber-800">2. Reset Semua Produk</div>
+                                    <div class="text-slate-600 text-[11px]">Mengosongkan daftar produk fisik, produk digital (PPOB), dan riwayat keluar masuk stok.</div>
+                                </div>
+                                <button type="button" onclick="confirmResetAction('products')" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold shrink-0">Reset Produk</button>
+                            </div>
+
+                            <div class="p-4 rounded-2xl border border-orange-200 bg-orange-50/60 flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <div class="font-extrabold text-orange-800">3. Reset Semua Akun</div>
+                                    <div class="text-slate-600 text-[11px]">Menghapus semua akun Mitra & Kasir. Akun Super Admin Anda akan tetap dipertahankan.</div>
+                                </div>
+                                <button type="button" onclick="confirmResetAction('accounts')" class="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-extrabold shrink-0">Reset Akun</button>
+                            </div>
+
+                            <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <div class="font-extrabold text-slate-800">4. Reset Pengaturan API</div>
+                                    <div class="text-slate-600 text-[11px]">Mengosongkan User ID, API Key, API Secret, saldo server, & mengembalikan konfigurasi API ke default.</div>
+                                </div>
+                                <button type="button" onclick="confirmResetAction('api')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold shrink-0">Reset API</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function confirmResetAction(type) {
+            const meta = {
+                all: {
+                    title: 'Konfirmasi Reset Semua Data',
+                    desc: 'Seluruh data aplikasi (transaksi, laporan, produk, cabang, akun mitra/kasir, dan API) akan dikembalikan ke bawaan awal.',
+                    btn: 'Ya, Reset Semua Data'
+                },
+                products: {
+                    title: 'Konfirmasi Reset Semua Produk',
+                    desc: 'Semua produk fisik, produk digital (PPOB), keranjang aktif, dan riwayat keluar masuk stok akan dihapus.',
+                    btn: 'Ya, Reset Semua Produk'
+                },
+                accounts: {
+                    title: 'Konfirmasi Reset Semua Akun',
+                    desc: 'Semua akun Admin Mitra & Kasir akan dihapus. Hanya akun Super Admin Anda yang tetap ada agar Anda tidak terkunci.',
+                    btn: 'Ya, Reset Semua Akun'
+                },
+                api: {
+                    title: 'Konfirmasi Reset Pengaturan API',
+                    desc: 'Seluruh kredensial API H2H (User ID, API Key, Secret, Member ID, PIN, Password, dan saldo server) akan dikosongkan.',
+                    btn: 'Ya, Reset Pengaturan API'
+                }
+            };
+            const m = meta[type];
+            if (!m) return;
+            openModal(m.title, `
+                <div class="space-y-4 text-xs">
+                    <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 leading-relaxed">
+                        <b>Peringatan:</b> ${m.desc}
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">Batal</button>
+                        <button type="button" onclick="executeResetAction('${type}')" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold">${m.btn}</button>
+                    </div>
+                </div>
+            `);
+        }
+
+        function executeResetAction(type) {
+            if (type === 'all') {
+                db = defaultDB();
+                cart = [];
+                storeCart = [];
+                activeMitra = 'all';
+                activeBranch = 'all';
+                localStorage.setItem(DB_KEY, JSON.stringify(db));
+                saveDB(true);
+                closeModal();
+                showToast('Semua data berhasil direset ke default!', 'success');
+                handleLogout();
+                return;
+            }
+            if (type === 'products') {
+                db.products = [];
+                db.digitalProducts = [];
+                db.stockHistory = [];
+                cart = [];
+                storeCart = [];
+                saveDB(true);
+                closeModal();
+                renderPage();
+                showToast('Semua produk & riwayat stok berhasil direset!', 'success');
+                return;
+            }
+            if (type === 'accounts') {
+                const admin = db.users.find(u => u.id === currentUser.id) || db.users.find(u => u.role === 'admin') || defaultDB().users[0];
+                db.users = [admin];
+                activeMitra = 'all';
+                activeBranch = 'all';
+                saveDB(true);
+                closeModal();
+                renderBranchSelector();
+                renderPage();
+                showToast('Semua akun Mitra & Kasir berhasil direset!', 'success');
+                return;
+            }
+            if (type === 'api') {
+                db.apiConfig = {
+                    ...defaultDB().apiConfig,
+                    syncUrl: DEFAULT_SYNC_URL
+                };
+                saveDB(true);
+                closeModal();
+                renderPage();
+                showToast('Pengaturan API H2H berhasil direset!', 'success');
+                return;
+            }
+        }
+
         function renderAPISettings() {
             const c = db.apiConfig;
             return `
-                <div class="max-w-xl bg-white p-6 rounded-3xl border border-slate-200 space-y-4">
+                <div class="bg-white p-6 rounded-3xl border border-slate-200 space-y-4">
                     <div>
-                        <h3 class="font-extrabold text-base text-slate-800">Konfigurasi Server API H2H</h3>
+                        <h3 class="font-extrabold text-base text-slate-800">5. Konfigurasi Server API H2H</h3>
                         <p class="text-xs text-slate-500">Pilih format integrasi sesuai provider server H2H.</p>
                     </div>
                     <form onsubmit="saveAPISettings(event)" class="space-y-3">
