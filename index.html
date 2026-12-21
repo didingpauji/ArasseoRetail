@@ -473,11 +473,15 @@
                 }
 
                 const serverRef = data && (data.trxid || data.sn || data.ref_id || data.refid);
-                if (data && data.result === 'success' && serverRef) {
+                const msgLower = String((data && data.message) || '').toLowerCase();
+                const isAccepted = data && (data.result === 'success' || /akan diproses|sedang diproses|berhasil|sukses/.test(msgLower));
+
+                if (isAccepted) {
                     if (liveUser && liveUser.role === 'mitra') {
                         liveUser.balance = Math.max(0, Number(liveUser.balance || 0) - Number(dp.sellPrice || 0));
                     }
-                    const refSn = String(serverRef);
+                    const finalStatus = serverRef ? 'SUKSES' : 'PROSES';
+                    const refSn = serverRef ? String(serverRef) : trxId;
                     db.digitalTx = db.digitalTx || [];
                     db.digitalTx.unshift({
                         id: trxId,
@@ -489,19 +493,19 @@
                         userId: currentUser.id,
                         userName: currentUser.name,
                         ownerId: currentUser.ownerId || currentUser.id,
-                        status: 'SUKSES',
+                        status: finalStatus,
                         sn: refSn,
                         syncedPortalPulsa: true,
-                        note: data.message || 'Transaksi berhasil diproses oleh server PortalPulsa.',
+                        note: data.message || (finalStatus === 'SUKSES' ? 'Transaksi berhasil diproses oleh server PortalPulsa.' : 'Transaksi sedang diproses oleh server PortalPulsa.'),
                         rawResponse: JSON.stringify(data)
                     });
                     saveDB();
                     renderPage();
-                    showToast(data.message || `Transaksi ${dp.name} ke ${target} berhasil dikirim ke server!`, 'success');
+                    showToast(data.message || `Transaksi ${dp.name} ke ${target} (${finalStatus})!`, 'success');
                 } else {
                     const errMsg = (data && data.message)
                         ? String(data.message)
-                        : 'Server PortalPulsa tidak mengembalikan ID Transaksi/SN resmi. Transaksi tidak diproses.';
+                        : 'Transaksi ditolak oleh server PortalPulsa.';
                     if (data) {
                         db.digitalTx = db.digitalTx || [];
                         db.digitalTx.unshift({
@@ -655,7 +659,6 @@
         function renderPOS() {
             const liveUser = db.users.find(u => u.id === currentUser.id) || currentUser;
             const fisikList = db.products.filter(p => currentUser.role === 'admin' || p.ownerId === currentUser.ownerId || p.ownerId === currentUser.id);
-            const digitalList = db.digitalProducts.filter(p => p.visible !== false);
             const total = cart.reduce((s, item) => s + (item.price * item.qty), 0);
 
             const balanceCard = currentUser.role === 'admin' ? `
@@ -714,12 +717,12 @@
                 ${balanceCard}
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
                     <div class="lg:col-span-2 space-y-4">
-                        <div class="inline-flex bg-white p-1.5 rounded-2xl border border-slate-200">
-                            <button onclick="posTab='fisik'; renderPage()" class="px-4 py-2 rounded-xl text-xs font-bold ${posTab === 'fisik' ? 'bg-indigo-600 text-white' : 'text-slate-600'}">Produk Toko (${fisikList.length})</button>
-                            <button onclick="posTab='digital'; renderPage()" class="px-4 py-2 rounded-xl text-xs font-bold ${posTab === 'digital' ? 'bg-indigo-600 text-white' : 'text-slate-600'}">Produk Digital (${digitalList.length})</button>
+                        <div class="flex items-center justify-between bg-white px-4 py-3 rounded-2xl border border-slate-200">
+                            <div class="text-xs font-extrabold text-slate-800">Daftar Produk Toko (${fisikList.length})</div>
+                            <span class="text-[11px] text-slate-400 font-semibold">Transaksi PPOB ada di menu Produk Digital</span>
                         </div>
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                            ${posTab === 'fisik' ? fisikList.map(p => {
+                            ${fisikList.map(p => {
                                 const stok = activeBranch === 'all'
                                     ? Object.values(p.stocks || {}).reduce((a, b) => a + Number(b || 0), 0)
                                     : Number((p.stocks || {})[activeBranch] || 0);
@@ -728,13 +731,7 @@
                                     <div class="font-bold text-sm text-slate-800 mt-1">${p.name}</div>
                                     <div class="font-extrabold text-indigo-600 text-sm mt-2">${rupiah(p.price)}</div>
                                 </button>`;
-                            }).join('') : digitalList.slice(0, 12).map(p => `
-                                <button onclick="selectedDigitalCode='${p.code}'; selectedDigitalCat='${p.cat}'; goPage('digital')" class="bg-white p-4 rounded-2xl border border-slate-200 hover:border-indigo-500 text-left transition shadow-sm">
-                                    <div class="text-[10px] font-extrabold text-indigo-600">${p.code}</div>
-                                    <div class="font-bold text-xs text-slate-800 mt-1">${p.name}</div>
-                                    <div class="font-extrabold text-slate-700 text-sm mt-2">${rupiah(p.sellPrice)}</div>
-                                </button>
-                            `).join('')}
+                            }).join('')}
                         </div>
                     </div>
                     <div class="bg-white p-5 rounded-3xl border border-slate-200 h-fit space-y-4">
@@ -1921,7 +1918,7 @@
                 : (db.digitalTx || []).filter(d => d.userId === currentUser.id)
             ).filter(d => d.syncedPortalPulsa === true);
             const totalDigital = visibleDigital
-                .filter(d => (d.status || '').toUpperCase() === 'SUKSES')
+                .filter(d => ['SUKSES', 'PROSES'].includes((d.status || '').toUpperCase()))
                 .reduce((s, x) => s + Number(x.price || 0), 0);
 
             const subMenuTabs = `
@@ -1939,7 +1936,7 @@
                         <div class="text-2xl font-extrabold text-indigo-600 mt-1">${rupiah(totalOmzet)}</div>
                     </div>
                     <div class="bg-white p-5 rounded-3xl border border-slate-200">
-                        <div class="text-xs text-slate-500 font-bold">Total PPOB Sukses</div>
+                        <div class="text-xs text-slate-500 font-bold">Total PPOB Sukses/Proses</div>
                         <div class="text-2xl font-extrabold text-emerald-600 mt-1">${rupiah(totalDigital)}</div>
                     </div>
                     <div class="bg-white p-5 rounded-3xl border border-slate-200">
@@ -2017,7 +2014,11 @@
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             ${visibleDigital.length === 0 ? `<tr><td colspan="7" class="p-6 text-center text-slate-400">Belum ada transaksi PPOB yang tersinkron dari PortalPulsa.</td></tr>` : visibleDigital.map(d => {
-                                const isFail = (d.status || '').toUpperCase() === 'GAGAL';
+                                const stUpper = (d.status || 'SUKSES').toUpperCase();
+                                const isFail = stUpper === 'GAGAL';
+                                const isProses = stUpper === 'PROSES';
+                                const badgeClass = isFail ? 'bg-rose-100 text-rose-700' : (isProses ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700');
+                                const priceClass = isFail ? 'text-rose-600 line-through' : (isProses ? 'text-amber-600' : 'text-emerald-600');
                                 return `<tr>
                                     <td class="p-4">
                                         <div class="font-extrabold text-slate-800">${d.id}</div>
@@ -2029,8 +2030,8 @@
                                     </td>
                                     <td class="p-4 font-mono font-bold text-slate-700">${d.target}</td>
                                     <td class="p-4 font-semibold">${d.userName || '-'}</td>
-                                    <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isFail ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">${d.status || 'SUKSES'}</span></td>
-                                    <td class="p-4 text-right font-extrabold ${isFail ? 'text-rose-600 line-through' : 'text-emerald-600'}">${rupiah(d.price)}</td>
+                                    <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badgeClass}">${stUpper}</span></td>
+                                    <td class="p-4 text-right font-extrabold ${priceClass}">${rupiah(d.price)}</td>
                                     <td class="p-4 text-right whitespace-nowrap">
                                         <button onclick="openDigitalReceiptModal('${d.id}')" class="text-indigo-600 font-bold hover:underline">Lihat Nota</button>
                                     </td>
@@ -2050,11 +2051,16 @@
             const d = (db.digitalTx || []).find(x => x.id === txId);
             if (!d) return;
             const snText = d.sn || d.id;
-            const isFail = (d.status || '').toUpperCase() === 'GAGAL';
+            const stUpper = (d.status || 'SUKSES').toUpperCase();
+            const isFail = stUpper === 'GAGAL';
+            const isProses = stUpper === 'PROSES';
+            const boxClass = isFail ? 'bg-rose-50 border-rose-200 text-rose-900' : (isProses ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900');
+            const labelText = isFail ? 'Transaksi Gagal' : (isProses ? 'Transaksi Sedang Diproses' : 'Transaksi Berhasil');
+            const statusTextClass = isFail ? 'text-rose-600' : (isProses ? 'text-amber-600' : 'text-emerald-600');
             openModal(`Bukti & Nota ${d.id}`, `
                 <div class="space-y-4 text-xs">
-                    <div class="p-4 rounded-2xl ${isFail ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'} border space-y-1 text-center">
-                        <div class="text-[10px] font-extrabold uppercase tracking-wider">${isFail ? 'Transaksi Gagal' : 'Transaksi Berhasil'}</div>
+                    <div class="p-4 rounded-2xl ${boxClass} border space-y-1 text-center">
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider">${labelText}</div>
                         <div class="text-xl font-extrabold">${rupiah(d.price)}</div>
                         <div class="text-[11px] font-semibold">${d.date}</div>
                     </div>
@@ -2063,7 +2069,7 @@
                         <div class="flex justify-between"><span class="text-slate-500">Produk</span><b>${d.code} — ${d.name}</b></div>
                         <div class="flex justify-between"><span class="text-slate-500">Tujuan</span><b class="font-mono">${d.target}</b></div>
                         <div class="flex justify-between"><span class="text-slate-500">Diproses Oleh</span><b>${d.userName || '-'}</b></div>
-                        <div class="flex justify-between"><span class="text-slate-500">Status</span><b class="${isFail ? 'text-rose-600' : 'text-emerald-600'}">${d.status || 'SUKSES'}</b></div>
+                        <div class="flex justify-between"><span class="text-slate-500">Status</span><b class="${statusTextClass}">${stUpper}</b></div>
                         <div class="pt-2 border-t border-slate-200 space-y-1">
                             <div class="text-slate-500 font-semibold">Serial Number / Kode Ref Resmi:</div>
                             <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200">
