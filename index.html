@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KasirPro Multi-Cabang & PPOB</title>
+    <title>ArasseoPay Multi-Cabang & PPOB</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
@@ -21,7 +21,7 @@
         <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden">
             <div class="bg-gradient-to-r from-indigo-600 to-violet-600 p-7 text-white">
                 <div class="inline-flex items-center gap-2 bg-white/20 backdrop-blur px-3 py-1 rounded-full text-xs font-semibold mb-3">
-                    <i data-lucide="store" class="w-3.5 h-3.5"></i> KasirPro Multi-Cabang
+                    <i data-lucide="store" class="w-3.5 h-3.5"></i> ArasseoPay Multi-Cabang
                 </div>
                 <h1 class="text-2xl font-extrabold leading-tight">Kelola Kasir, Stok & Produk Digital</h1>
                 <p class="text-indigo-100 text-xs mt-1.5 leading-relaxed">Platform POS modern untuk mengelola cabang, stok, kasir, dan produk digital dengan sinkronisasi otomatis.</p>
@@ -102,7 +102,7 @@
                         <i data-lucide="store" class="w-5 h-5"></i>
                     </div>
                     <div>
-                        <div class="font-extrabold text-slate-800 text-sm leading-tight">KasirPro</div>
+                        <div class="font-extrabold text-slate-800 text-sm leading-tight">ArasseoPay</div>
                         <div class="text-[11px] text-slate-400">Multi-Cabang & PPOB</div>
                     </div>
                 </div>
@@ -812,7 +812,7 @@
             const balanceCard = currentUser.role === 'admin' ? `
                 <div class="bg-gradient-to-r from-indigo-600 to-violet-600 rounded-3xl p-5 text-white flex flex-wrap items-center justify-between gap-4 shadow-lg shadow-indigo-200">
                     <div>
-                        <div class="text-xs text-indigo-100 font-semibold">Saldo ArasseoPay (Server Utama)</div>
+                        <div class="text-xs text-indigo-100 font-semibold">Saldo ArasseoPay (Khusus Transaksi PPOB / Server Utama)</div>
                         <div class="text-3xl font-extrabold mt-0.5">${rupiah(db.apiConfig.serverBalance)}</div>
                     </div>
                     <div class="flex flex-wrap gap-2">
@@ -824,7 +824,7 @@
             ` : currentUser.role === 'mitra' ? `
                 <div class="bg-gradient-to-r from-indigo-600 to-violet-600 rounded-3xl p-5 text-white flex flex-wrap items-center justify-between gap-4 shadow-lg shadow-indigo-200">
                     <div>
-                        <div class="text-xs text-indigo-100 font-semibold">Saldo ArasseoPay Anda</div>
+                        <div class="text-xs text-indigo-100 font-semibold">Saldo ArasseoPay (Khusus Transaksi PPOB)</div>
                         <div class="text-3xl font-extrabold mt-0.5">${rupiah(liveUser.balance)}</div>
                     </div>
                     <div class="flex flex-wrap gap-2">
@@ -848,7 +848,7 @@
                 return `
                 <div class="bg-gradient-to-r from-emerald-600 to-teal-600 rounded-3xl p-5 text-white flex flex-wrap items-center justify-between gap-4 shadow-lg shadow-emerald-200">
                     <div class="space-y-1">
-                        <div class="text-xs text-emerald-100 font-semibold">Saldo Kasir (Pendapatan & Laci Shift Aktif)</div>
+                        <div class="text-xs text-emerald-100 font-semibold">Saldo di Laci Kasir (Uang Tunai Shift Aktif)</div>
                         <div class="text-3xl font-extrabold">${rupiah(expectedCash)}</div>
                         <div class="text-[11px] text-emerald-100 flex flex-wrap gap-3">
                             <span>Modal Awal: <b>${rupiah(openCash)}</b></span>
@@ -1015,6 +1015,14 @@
             `);
         }
 
+        function updateCartItemPrice(idx, newVal) {
+            const item = cart[idx];
+            if (!item) return;
+            const parsed = Math.max(0, Number(newVal || 0));
+            item.price = parsed;
+            renderPage();
+        }
+
         function addDigitalToCart(code) {
             const target = getDigitalTargetValue();
             if (!target) return showToast('Masukkan nomor tujuan terlebih dahulu!', 'error');
@@ -1037,6 +1045,37 @@
             });
             renderPage();
             showToast(`${dp.name} masuk keranjang. Saat Checkout akan dikirim ke PortalPulsa.`, 'success');
+        }
+
+        function addToCart(id) {
+            const p = (db.products || []).find(x => x.id === id);
+            if (!p) return showToast('Produk tidak ditemukan!', 'error');
+
+            const isAllBranches = activeBranch === 'all';
+            const avail = isAllBranches
+                ? Object.values(p.stocks || {}).reduce((a, b) => a + Number(b || 0), 0)
+                : Number((p.stocks || {})[activeBranch] || 0);
+
+            const ex = cart.find(c => c.id === id && c.type !== 'digital');
+            const currentQty = ex ? Number(ex.qty || 0) : 0;
+
+            if (avail <= 0 || currentQty + 1 > avail) {
+                return showToast(`Stok "${p.name}" tidak mencukupi (tersisa ${avail})!`, 'error');
+            }
+
+            if (ex) {
+                ex.qty = currentQty + 1;
+            } else {
+                cart.push({
+                    id: p.id,
+                    name: p.name,
+                    price: Number(p.price || 0),
+                    costPrice: Number(p.costPrice || 0),
+                    qty: 1,
+                    type: 'fisik'
+                });
+            }
+            renderPage();
         }
 
         async function checkoutPOS(overrideMethod) {
@@ -1122,8 +1161,7 @@
             }
 
             const total = cart.reduce((s, item) => s + (item.price * item.qty), 0);
-            const methodEl = document.getElementById('payMethod');
-            const method = overrideMethod || (methodEl ? methodEl.value : 'Tunai');
+            const method = overrideMethod || (document.getElementById('payMethod') ? document.getElementById('payMethod').value : 'Tunai');
             db.activeShifts = db.activeShifts || {};
             if (currentUser.role === 'kasir' && !db.activeShifts[currentUser.id]) {
                 db.activeShifts[currentUser.id] = {
@@ -1197,7 +1235,7 @@
                     icon: 'bar-chart-3',
                     roles: ['admin', 'mitra', 'kasir']
                 },
-                { id: 'cashHistory', label: 'Saldo Kasir', icon: 'wallet', roles: ['admin', 'mitra', 'kasir'] },
+                { id: 'cashHistory', label: 'Saldo di Laci Kasir', icon: 'wallet', roles: ['admin', 'mitra', 'kasir'] },
                 { id: 'chatAdmin', label: currentUser.role === 'admin' ? 'Pesan / Chat' : (currentUser.role === 'kasir' ? 'Chat Admin Mitra' : 'Chat Super Admin'), icon: 'message-circle', roles: ['admin', 'mitra', 'kasir'] },
                 { id: 'profile', label: 'Profil & Toko', icon: 'user-circle', roles: ['admin', 'mitra', 'kasir'] },
                 { id: 'api', label: 'Pengaturan API H2H', icon: 'settings', roles: ['admin'] }
@@ -2265,7 +2303,7 @@
             const area = document.getElementById('reportExportArea');
             if (!area) return showToast('Area laporan tidak ditemukan.', 'error');
             const owner = db.users.find(u => u.id === (currentUser.ownerId || currentUser.id)) || currentUser;
-            const storeName = owner.storeName || 'KasirPro';
+            const storeName = owner.storeName || 'ArasseoPay';
             const rangeText = (reportDateFrom || reportDateTo)
                 ? `${reportDateFrom || 'Awal'} s/d ${reportDateTo || 'Sekarang'}`
                 : 'Semua Waktu';
@@ -2345,12 +2383,12 @@
 
             const reportTitlesMap = {
                 penjualan: 'Penjualan',
-                arasseopay: 'Riwayat Saldo (ArasseoPay)',
-                saldo_kasir: 'Riwayat Saldo Kasir',
+                arasseopay: 'Riwayat Saldo ArasseoPay (PPOB)',
+                saldo_kasir: 'Saldo di Laci Kasir',
                 terlaris: 'Produk Terlaris',
                 stok_menipis: 'Stok Menipis',
                 tutup_kasir: 'Riwayat Buka/Tutup Kasir',
-                saldo_mutasi: 'Mutasi Kas Kasir',
+                saldo_mutasi: 'Saldo di Laci Kasir',
                 omzet: 'Laporan Omzet',
                 laba_rugi: 'Laba/Rugi',
                 omzet_laba: 'Omzet & Laba Rugi',
@@ -2365,8 +2403,8 @@
                 { id: 'terlaris', label: '1. Produk Terlaris', icon: 'trending-up' },
                 { id: 'stok_menipis', label: '2. Stok Menipis', icon: 'alert-triangle' },
                 { id: 'tutup_kasir', label: '3. Riwayat Buka/Tutup Kasir', icon: 'clock' },
-                { id: 'arasseopay', label: '4. Riwayat Saldo', icon: 'wallet' },
-                { id: 'saldo_mutasi', label: '5. Mutasi Kas Kasir', icon: 'arrow-left-right' },
+                { id: 'arasseopay', label: '4. Riwayat Saldo ArasseoPay (PPOB)', icon: 'wallet' },
+                { id: 'saldo_mutasi', label: '5. Saldo di Laci Kasir', icon: 'arrow-left-right' },
                 { id: 'omzet', label: '6. Laporan Omzet', icon: 'bar-chart-3' },
                 { id: 'laba_rugi', label: '7. Laba/Rugi', icon: 'calculator' },
                 { id: 'aset', label: '8. Laporan Aset', icon: 'boxes' },
@@ -2384,7 +2422,7 @@
                 </aside>
             `;
 
-            if (reportSubTab === 'saldo_kasir') {
+            if (reportSubTab === 'saldo_kasir' || reportSubTab === 'saldo_mutasi') {
                 const cashSalesList = activeSales.filter(s => s.method === 'Tunai');
                 const totalCashSales = cashSalesList.reduce((s, x) => s + Number(x.total || 0), 0);
                 const totalIn = visibleMutations.filter(m => m.type === 'in').reduce((s, x) => s + Number(x.amount || 0), 0);
@@ -2406,13 +2444,13 @@
                             <div class="text-2xl font-extrabold text-rose-600 mt-1">-${rupiah(totalOut)}</div>
                         </div>
                         <div class="bg-white p-5 rounded-3xl border border-slate-200">
-                            <div class="text-xs text-slate-500 font-bold">Total Bersih Saldo Kasir</div>
+                            <div class="text-xs text-slate-500 font-bold">Total Bersih Saldo di Laci Kasir</div>
                             <div class="text-2xl font-extrabold text-slate-800 mt-1">${rupiah(netKasir)}</div>
                         </div>
                     </div>
 
                     <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
-                        <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Riwayat Saldo Kasir dari Penjualan Tunai (${cashSalesList.length})</div>
+                        <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Riwayat Saldo di Laci Kasir dari Penjualan Tunai (${cashSalesList.length})</div>
                         <table class="w-full text-left text-xs">
                             <thead class="bg-slate-50 text-slate-500 uppercase">
                                 <tr>
@@ -2459,6 +2497,87 @@
                                         <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${m.type === 'in' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${m.type === 'in' ? 'MASUK' : 'KELUAR'}</span></td>
                                         <td class="p-4 text-slate-700">${m.note || '-'}</td>
                                         <td class="p-4 text-right font-extrabold ${m.type === 'in' ? 'text-emerald-600' : 'text-rose-600'}">${m.type === 'in' ? '+' : '-'}${rupiah(m.amount)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+            } else if (reportSubTab === 'arasseopay') {
+                const liveUser = db.users.find(u => u.id === currentUser.id) || currentUser;
+                const currentBalance = currentUser.role === 'admin'
+                    ? Number(db.apiConfig.serverBalance || 0)
+                    : Number(liveUser.balance || 0);
+                const visibleDeposits = (currentUser.role === 'admin'
+                    ? (db.deposits || [])
+                    : (db.deposits || []).filter(d => d.userId === currentUser.id)
+                ).filter(d => isInReportDateRange(d.date));
+                const approvedDepTotal = visibleDeposits
+                    .filter(d => d.status === 'approved')
+                    .reduce((s, x) => s + Number(x.netAmount || x.totalAmount || 0), 0);
+
+                bodyHtml = `
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="bg-white p-5 rounded-3xl border border-slate-200">
+                            <div class="text-xs text-slate-500 font-bold">Saldo ArasseoPay Saat Ini (Khusus PPOB)</div>
+                            <div class="text-2xl font-extrabold text-indigo-600 mt-1">${rupiah(currentBalance)}</div>
+                        </div>
+                        <div class="bg-white p-5 rounded-3xl border border-slate-200">
+                            <div class="text-xs text-slate-500 font-bold">Total Deposit ArasseoPay Disetujui</div>
+                            <div class="text-2xl font-extrabold text-emerald-600 mt-1">+${rupiah(approvedDepTotal)}</div>
+                        </div>
+                        <div class="bg-white p-5 rounded-3xl border border-slate-200">
+                            <div class="text-xs text-slate-500 font-bold">Total Pemakaian Transaksi PPOB</div>
+                            <div class="text-2xl font-extrabold text-rose-600 mt-1">-${rupiah(totalDigital)}</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+                        <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Riwayat Deposit Saldo ArasseoPay (${visibleDeposits.length})</div>
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 text-slate-500 uppercase">
+                                <tr>
+                                    <th class="p-4">ID / Tanggal</th>
+                                    <th class="p-4">Bank / E-Wallet</th>
+                                    <th class="p-4">Pengguna</th>
+                                    <th class="p-4">Status</th>
+                                    <th class="p-4 text-right">Saldo Masuk</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${visibleDeposits.length === 0 ? `<tr><td colspan="5" class="p-6 text-center text-slate-400">Belum ada riwayat deposit ArasseoPay.</td></tr>` : visibleDeposits.map(d => `
+                                    <tr>
+                                        <td class="p-4"><div class="font-extrabold text-slate-800">${d.id}</div><div class="text-[10px] text-slate-400">${d.date}</div></td>
+                                        <td class="p-4 font-bold">${d.bankName}</td>
+                                        <td class="p-4">${d.userName || '-'}</td>
+                                        <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${d.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : d.status === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}">${d.status}</span></td>
+                                        <td class="p-4 text-right font-extrabold text-emerald-600">+${rupiah(d.netAmount || d.totalAmount)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+                        <div class="p-4 border-b border-slate-100 font-extrabold text-sm text-slate-800">Riwayat Pemakaian Saldo ArasseoPay untuk PPOB (${visibleDigital.length})</div>
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 text-slate-500 uppercase">
+                                <tr>
+                                    <th class="p-4">ID / Tanggal</th>
+                                    <th class="p-4">Produk Digital</th>
+                                    <th class="p-4">Tujuan</th>
+                                    <th class="p-4">Status</th>
+                                    <th class="p-4 text-right">Nominal</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${visibleDigital.length === 0 ? `<tr><td colspan="5" class="p-6 text-center text-slate-400">Belum ada transaksi PPOB.</td></tr>` : visibleDigital.map(d => `
+                                    <tr>
+                                        <td class="p-4"><div class="font-extrabold text-slate-800">${d.id}</div><div class="text-[10px] text-slate-400">${d.date}</div></td>
+                                        <td class="p-4 font-bold text-slate-800">${d.name} <div class="text-[10px] text-indigo-600">${d.code}</div></td>
+                                        <td class="p-4 font-mono">${d.target}</td>
+                                        <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700">${d.status || 'SUKSES'}</span></td>
+                                        <td class="p-4 text-right font-extrabold text-rose-600">-${rupiah(d.price)}</td>
                                     </tr>
                                 `).join('')}
                             </tbody>
@@ -2904,7 +3023,7 @@
 
         async function shareReceiptImage(kind, id) {
             const owner = db.users.find(u => u.id === (currentUser.ownerId || currentUser.id)) || currentUser;
-            const storeName = owner.storeName || 'KasirPro';
+            const storeName = owner.storeName || 'ArasseoPay';
             const storeAddr = owner.address || '';
             const storePhone = owner.phone || '';
             const lines = [];
