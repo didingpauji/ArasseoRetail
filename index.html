@@ -893,13 +893,27 @@
                                 ${fisikList.length === 0 ? `<div class="col-span-full text-center py-8 text-xs text-slate-400">Produk tidak ditemukan.</div>` : fisikList.map(p => {
                                     const stok = getProdStock(p);
                                     const habis = stok <= 0;
-                                    return `<button onclick="addToCart('${p.id}')" ${habis ? 'disabled' : ''} class="bg-white p-4 rounded-2xl border text-left transition shadow-sm ${habis ? 'border-rose-200 opacity-60 cursor-not-allowed bg-rose-50/30' : 'border-slate-200 hover:border-indigo-500'}">
-                                        <div class="flex items-center justify-between gap-1">
-                                            <span class="text-[10px] font-bold text-slate-400">${p.category}</span>
-                                            <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${habis ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${habis ? 'STOK HABIS' : 'Stok: ' + stok}</span>
+                                    const branchBreakdown = (currentUser.role === 'admin' || currentUser.role === 'mitra')
+                                        ? Object.entries(p.stocks || {})
+                                            .filter(([bId, qty]) => (activeBranch === 'all' ? Number(qty || 0) > 0 : bId === activeBranch))
+                                            .map(([bId, qty]) => {
+                                                const bObj = (db.branches || []).find(b => b.id === bId);
+                                                const bName = bObj ? bObj.name : bId;
+                                                return `<span class="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[9px] font-semibold leading-tight">${bName}: <b class="text-slate-800">${qty}</b></span>`;
+                                            }).join(' ')
+                                        : '';
+                                    return `<button onclick="addToCart('${p.id}')" ${habis ? 'disabled' : ''} class="bg-white p-4 rounded-2xl border text-left transition shadow-sm flex flex-col justify-between ${habis ? 'border-rose-200 opacity-60 cursor-not-allowed bg-rose-50/30' : 'border-slate-200 hover:border-indigo-500'}">
+                                        <div>
+                                            <div class="flex items-center justify-between gap-1">
+                                                <span class="text-[10px] font-bold text-slate-400">${p.category}</span>
+                                                <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${habis ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${habis ? 'STOK HABIS' : 'Stok: ' + stok}</span>
+                                            </div>
+                                            <div class="font-bold text-sm text-slate-800 mt-1">${p.name}</div>
                                         </div>
-                                        <div class="font-bold text-sm text-slate-800 mt-1">${p.name}</div>
-                                        <div class="font-extrabold text-indigo-600 text-sm mt-2">${rupiah(p.price)}</div>
+                                        <div class="mt-2">
+                                            <div class="font-extrabold text-indigo-600 text-sm">${rupiah(p.price)}</div>
+                                            ${branchBreakdown ? `<div class="mt-1.5 flex flex-wrap gap-1">${branchBreakdown}</div>` : ''}
+                                        </div>
                                     </button>`;
                                 }).join('')}
                             </div>
@@ -913,12 +927,20 @@
                             </div>
                             <div class="space-y-2 max-h-60 overflow-y-auto">
                                 ${cart.length === 0 ? `<div class="text-center py-8 text-xs text-slate-400">Keranjang masih kosong.</div>` : cart.map((item, idx) => `
-                                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 text-xs">
-                                        <div class="min-w-0">
-                                            <div class="font-bold text-slate-800 truncate">${item.name}</div>
-                                            <div class="text-slate-500">${rupiah(item.price)} x ${item.qty}</div>
+                                    <div class="flex flex-col gap-1.5 p-2.5 rounded-xl bg-slate-50 text-xs">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <div class="min-w-0">
+                                                <div class="font-bold text-slate-800 truncate">${item.name}</div>
+                                                <div class="text-slate-500">${rupiah(item.price)} x ${item.qty}</div>
+                                            </div>
+                                            <button onclick="cart.splice(${idx},1); renderPage()" class="text-rose-500 font-bold shrink-0">Hapus</button>
                                         </div>
-                                        <button onclick="cart.splice(${idx},1); renderPage()" class="text-rose-500 font-bold">Hapus</button>
+                                        ${item.type === 'digital' ? `
+                                            <div class="flex items-center gap-2 pt-1.5 border-t border-slate-200/70">
+                                                <label class="text-[10px] font-bold text-slate-500 whitespace-nowrap">Atur Harga Jual:</label>
+                                                <input type="number" min="0" value="${item.price}" onchange="updateCartItemPrice(${idx}, this.value)" class="w-full px-2.5 py-1 rounded-lg border border-indigo-200 bg-white text-xs font-extrabold text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                            </div>
+                                        ` : ''}
                                     </div>
                                 `).join('')}
                             </div>
@@ -964,12 +986,20 @@
                     </div>
                     <div class="space-y-2 max-h-60 overflow-y-auto">
                         ${cart.length === 0 ? `<div class="text-center py-6 text-xs text-slate-400">Keranjang masih kosong.</div>` : cart.map((item, idx) => `
-                            <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 text-xs">
-                                <div class="min-w-0">
-                                    <div class="font-bold text-slate-800 truncate">${item.name}</div>
-                                    <div class="text-slate-500">${rupiah(item.price)} x ${item.qty}</div>
+                            <div class="flex flex-col gap-1.5 p-3 rounded-xl bg-slate-50 text-xs">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <div class="font-bold text-slate-800 truncate">${item.name}</div>
+                                        <div class="text-slate-500">${rupiah(item.price)} x ${item.qty}</div>
+                                    </div>
+                                    <button onclick="cart.splice(${idx},1); if(cart.length===0){closeModal();}else{openFloatingCartModal();} renderPage()" class="text-rose-500 font-bold shrink-0">Hapus</button>
                                 </div>
-                                <button onclick="cart.splice(${idx},1); if(cart.length===0){closeModal();}else{openFloatingCartModal();} renderPage()" class="text-rose-500 font-bold">Hapus</button>
+                                ${item.type === 'digital' ? `
+                                    <div class="flex items-center gap-2 pt-1.5 border-t border-slate-200/70">
+                                        <label class="text-[10px] font-bold text-slate-500 whitespace-nowrap">Atur Harga Jual:</label>
+                                        <input type="number" min="0" value="${item.price}" onchange="updateCartItemPrice(${idx}, this.value, true)" class="w-full px-2.5 py-1 rounded-lg border border-indigo-200 bg-white text-xs font-extrabold text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                    </div>
+                                ` : ''}
                             </div>
                         `).join('')}
                     </div>
@@ -1009,39 +1039,25 @@
             }
             renderPage();
         }
-        function addDigitalToCart(code) {
-            const target = getDigitalTargetValue();
-            if (!target) return showToast('Masukkan nomor tujuan terlebih dahulu sebelum memasukkan ke keranjang!', 'error');
-            const dp = (db.digitalProducts || []).find(p => p.code === code);
-            if (!dp) return showToast('Pilih produk digital terlebih dahulu!', 'error');
-            const liveUser = db.users.find(u => u.id === currentUser.id) || currentUser;
-            if (liveUser.role === 'mitra' && (liveUser.balance || 0) < dp.sellPrice) {
-                return showToast('Saldo Mitra tidak mencukupi. Silakan Deposit Saldo!', 'error');
+        function updateCartItemPrice(idx, val, reopenModal = false) {
+            const newPrice = Math.max(0, Number(val || 0));
+            if (cart[idx]) {
+                cart[idx].price = newPrice;
+                renderPage();
+                if (reopenModal) openFloatingCartModal();
             }
-            cart.push({
-                id: 'DIG_' + dp.code + '_' + Date.now().toString().slice(-4),
-                code: dp.code,
-                name: `[PPOB] ${dp.name} (${target})`,
-                target,
-                price: Number(dp.sellPrice || 0),
-                costPrice: Number(dp.basePrice || 0),
-                qty: 1,
-                type: 'digital'
-            });
-            const dEl = document.getElementById('digTarget');
-            const mEl = document.getElementById('digTargetMobile');
-            if (dEl) dEl.value = '';
-            if (mEl) mEl.value = '';
-            renderPage();
-            showToast(`${dp.name} (${target}) ditambahkan ke keranjang!`, 'success');
         }
+
         function checkoutPOS(overrideMethod) {
             if (cart.length === 0) return showToast('Keranjang masih kosong!', 'error');
-            const bId = activeBranch === 'all' ? (getAccessibleBranches()[0]?.id || 'b1') : activeBranch;
+            const isAllBranches = activeBranch === 'all';
+            const bId = isAllBranches ? (getAccessibleBranches()[0]?.id || 'b1') : activeBranch;
             for (const item of cart) {
                 if (item.type === 'digital') continue;
                 const p = db.products.find(x => x.id === item.id);
-                const avail = p ? Number((p.stocks || {})[bId] || 0) : 0;
+                const avail = !p ? 0 : (isAllBranches
+                    ? Object.values(p.stocks || {}).reduce((a, b) => a + Number(b || 0), 0)
+                    : Number((p.stocks || {})[bId] || 0));
                 if (!p || avail <= 0 || item.qty > avail) {
                     return showToast(`Checkout ditolak: stok "${item.name}" kosong atau tidak cukup (tersisa ${avail})!`, 'error');
                 }
@@ -1084,9 +1100,23 @@
                     return;
                 }
                 const p = db.products.find(x => x.id === item.id);
-                if (p && p.stocks && p.stocks[bId] !== undefined) {
-                    p.stocks[bId] = Math.max(0, Number(p.stocks[bId]) - item.qty);
-                    addStockHistory(p.name, 'out', item.qty, 'Penjualan POS', bId);
+                if (p && p.stocks) {
+                    if (isAllBranches) {
+                        let remaining = Number(item.qty || 0);
+                        for (const key of Object.keys(p.stocks)) {
+                            if (remaining <= 0) break;
+                            const cur = Number(p.stocks[key] || 0);
+                            if (cur > 0) {
+                                const take = Math.min(cur, remaining);
+                                p.stocks[key] = cur - take;
+                                addStockHistory(p.name, 'out', take, 'Penjualan POS', key);
+                                remaining -= take;
+                            }
+                        }
+                    } else if (p.stocks[bId] !== undefined) {
+                        p.stocks[bId] = Math.max(0, Number(p.stocks[bId]) - item.qty);
+                        addStockHistory(p.name, 'out', item.qty, 'Penjualan POS', bId);
+                    }
                 }
             });
             const newSaleId = 'TRX-' + Date.now().toString().slice(-6);
@@ -1306,6 +1336,15 @@
                                 const stok = activeBranch === 'all'
                                     ? Object.values(p.stocks || {}).reduce((a, b) => a + Number(b || 0), 0)
                                     : Number((p.stocks || {})[activeBranch] || 0);
+                                const branchBreakdown = (currentUser.role === 'admin' || currentUser.role === 'mitra')
+                                    ? Object.entries(p.stocks || {})
+                                        .filter(([bId, qty]) => (activeBranch === 'all' ? Number(qty || 0) > 0 : bId === activeBranch))
+                                        .map(([bId, qty]) => {
+                                            const bObj = (db.branches || []).find(b => b.id === bId);
+                                            const bName = bObj ? bObj.name : bId;
+                                            return `<span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold">${bName}: <b class="text-slate-800">${qty}</b></span>`;
+                                        }).join(' ')
+                                    : '';
                                 return `<tr>
                                     <td class="p-4 font-bold text-slate-800">${p.name}</td>
                                     <td class="p-4 text-slate-500">${p.category}</td>
@@ -1317,6 +1356,7 @@
                                             <span class="font-extrabold min-w-[24px]">${stok}</span>
                                             ${activeBranch !== 'all' ? `<button onclick="adjustStock('${p.id}', 1)" class="w-7 h-7 rounded-lg bg-slate-100 font-bold">+</button>` : ''}
                                         </div>
+                                        ${branchBreakdown ? `<div class="mt-1.5 flex flex-wrap justify-center gap-1">${branchBreakdown}</div>` : (activeBranch === 'all' && (currentUser.role === 'admin' || currentUser.role === 'mitra') ? `<div class="mt-1 text-[10px] text-rose-500 font-semibold">Belum ada stok di cabang mana pun</div>` : '')}
                                     </td>
                                     <td class="p-4 text-right space-x-2 whitespace-nowrap">
                                         <button onclick="openEditProductModal('${p.id}')" class="text-indigo-600 font-bold hover:underline">Ubah</button>
@@ -3029,15 +3069,10 @@
             } else {
                 db.activeShifts[currentUser.id].openingCash = val;
             }
-            return `
-                <div class="flex flex-col lg:flex-row gap-5 items-start">
-                    ${subSidebarHtml}
-                    <div class="flex-1 min-w-0 w-full space-y-5">
-                        ${toolbarHtml}
-                        <div id="reportExportArea" class="space-y-5">${bodyHtml}</div>
-                    </div>
-                </div>
-            `;
+            saveDB();
+            closeModal();
+            renderPage();
+            showToast(`Modal awal laci diperbarui: ${rupiah(val)}`, 'success');
         }
 
         function openCashMutationModal(type) {
