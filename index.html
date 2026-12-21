@@ -239,9 +239,9 @@
                     { id: 'u_kasir1', name: 'Kasir Cempaka', username: 'kasir1', password: '123', pin: '1234', role: 'kasir', branchId: 'b1', balance: 0, phone: '', ownerId: 'u_mitra' }
                 ],
                 products: [
-                    { id: 'p1', sku: 'MN01', name: 'Kopi Susu Aren', category: 'Minuman', price: 18000, stocks: { b1: 50, b2: 20, b3: 10 }, ownerId: 'u_mitra' },
-                    { id: 'p2', sku: 'MK01', name: 'Roti Bakar Coklat', category: 'Makanan', price: 15000, stocks: { b1: 25, b2: 15, b3: 5 }, ownerId: 'u_mitra' },
-                    { id: 'p3', sku: 'MN02', name: 'Bubble Tea Boba', category: 'Minuman', price: 20000, stocks: { b1: 0, b2: 12, b3: 8 }, ownerId: 'u_mitra' }
+                    { id: 'p1', sku: 'MN01', name: 'Kopi Susu Aren', category: 'Minuman', hpp: 10000, price: 18000, stocks: { b1: 50, b2: 20, b3: 10 }, ownerId: 'u_mitra' },
+                    { id: 'p2', sku: 'MK01', name: 'Roti Bakar Coklat', category: 'Makanan', hpp: 8000, price: 15000, stocks: { b1: 25, b2: 15, b3: 5 }, ownerId: 'u_mitra' },
+                    { id: 'p3', sku: 'MN02', name: 'Bubble Tea Boba', category: 'Minuman', hpp: 11000, price: 20000, stocks: { b1: 0, b2: 12, b3: 8 }, ownerId: 'u_mitra' }
                 ],
                 digitalProducts: [
                     { code: 'T5', name: 'Telkomsel 5.000', cat: 'pulsa', basePrice: 5395, sellPrice: 5895, visible: true },
@@ -1156,6 +1156,12 @@
                 });
             });
 
+            const cartWithHpp = cart.map(item => {
+                const prod = db.products.find(x => x.id === item.id);
+                const hppVal = Number((item.hpp !== undefined ? item.hpp : (prod ? (prod.hpp ?? prod.costPrice ?? prod.buyPrice ?? 0) : 0)) || 0);
+                return { ...item, hpp: hppVal };
+            });
+            const totalHpp = cartWithHpp.reduce((s, item) => s + (Number(item.hpp || 0) * Number(item.qty || 0)), 0);
             db.sales.unshift({
                 id: 'TRX-' + Date.now().toString().slice(-6),
                 date: new Date().toLocaleString('id-ID'),
@@ -1165,9 +1171,10 @@
                 shiftId: shift ? shift.id : null,
                 method,
                 total,
+                totalHpp,
                 status: 'completed',
                 cancelReason: '',
-                items: JSON.parse(JSON.stringify(cart))
+                items: JSON.parse(JSON.stringify(cartWithHpp))
             });
             cart = [];
             saveDB();
@@ -1369,6 +1376,7 @@
                                 <tr>
                                     <th class="p-4">Produk</th>
                                     <th class="p-4">Kategori</th>
+                                    <th class="p-4">HPP</th>
                                     <th class="p-4">Harga Jual</th>
                                     <th class="p-4">Total Stok</th>
                                 </tr>
@@ -1379,6 +1387,7 @@
                                     return `<tr>
                                         <td class="p-4 font-bold text-slate-800">${p.name}</td>
                                         <td class="p-4 text-slate-500">${p.category}</td>
+                                        <td class="p-4 text-slate-600 font-semibold">${rupiah(p.hpp ?? p.costPrice ?? p.buyPrice ?? 0)}</td>
                                         <td class="p-4 font-extrabold text-indigo-600">${rupiah(p.price)}</td>
                                         <td class="p-4 font-bold">${stok}</td>
                                     </tr>`;
@@ -1537,6 +1546,7 @@
                             <tr>
                                 <th class="p-4">Produk</th>
                                 <th class="p-4">Kategori</th>
+                                <th class="p-4">HPP</th>
                                 <th class="p-4">Harga Jual</th>
                                 <th class="p-4 text-center">Stok</th>
                                 <th class="p-4 text-right">Aksi</th>
@@ -1562,6 +1572,7 @@
                                         </div>
                                     </td>
                                     <td class="p-4 text-slate-500">${p.category}</td>
+                                    <td class="p-4 text-slate-600 font-semibold">${rupiah(p.hpp ?? p.costPrice ?? p.buyPrice ?? 0)}</td>
                                     <td class="p-4 font-extrabold text-indigo-600">${rupiah(p.price)}</td>
                                     <td class="p-4 text-center">
                                         <div class="inline-flex items-center gap-2">
@@ -1684,6 +1695,7 @@
                 <form onsubmit="saveNewProduct(event)" class="space-y-3">
                     <input id="newProdName" type="text" required placeholder="Nama Produk" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
                     <input id="newProdCat" type="text" required placeholder="Kategori (cth: Minuman)" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    <input id="newProdHpp" type="number" min="0" value="0" placeholder="HPP / Harga Modal (Rp)" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
                     <input id="newProdPrice" type="number" required placeholder="Harga Jual (Rp)" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
                     <input id="newProdStock" type="number" value="0" placeholder="Stok Awal" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
                     <div>
@@ -1708,6 +1720,7 @@
                 sku: 'SKU' + Date.now().toString().slice(-4),
                 name: pName,
                 category: document.getElementById('newProdCat').value.trim(),
+                hpp: Number((document.getElementById('newProdHpp') && document.getElementById('newProdHpp').value) || 0),
                 price: Number(document.getElementById('newProdPrice').value || 0),
                 photo,
                 stocks: { [bId]: initStock },
@@ -1752,6 +1765,10 @@
                             <input id="editProdCat" type="text" required value="${p.category}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
                         </div>
                         <div>
+                            <label class="block font-bold text-slate-500 mb-1">HPP / Modal (Rp)</label>
+                            <input id="editProdHpp" type="number" min="0" required value="${Number(p.hpp ?? p.costPrice ?? p.buyPrice ?? 0)}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
+                        </div>
+                        <div>
                             <label class="block font-bold text-slate-500 mb-1">Harga Jual (Rp)</label>
                             <input id="editProdPrice" type="number" min="0" required value="${p.price}" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
                         </div>
@@ -1786,6 +1803,8 @@
                 const skuEl = document.getElementById('editProdSku');
                 if (skuEl) p.sku = skuEl.value.trim().toUpperCase();
                 p.category = document.getElementById('editProdCat').value.trim();
+                const hppEl = document.getElementById('editProdHpp');
+                if (hppEl) p.hpp = Math.max(0, Number(hppEl.value || 0));
                 p.price = Number(document.getElementById('editProdPrice').value || 0);
                 const photoEl = document.getElementById('editProdPhotoData');
                 if (photoEl) p.photo = photoEl.value || '';
@@ -1949,6 +1968,7 @@
             const rows = db.products.map(p => ({
                 'Nama Produk': p.name,
                 'Kategori': p.category,
+                'HPP': Number(p.hpp ?? p.costPrice ?? p.buyPrice ?? 0),
                 'Harga Jual': Number(p.price || 0),
                 'Stok': Object.values(p.stocks || {}).reduce((a, b) => a + Number(b || 0), 0)
             }));
@@ -1975,6 +1995,7 @@
                         const name = (r['Nama Produk'] || r['nama'] || r['Nama'] || '').toString().trim();
                         if (!name) return;
                         const category = (r['Kategori'] || r['kategori'] || 'Umum').toString().trim();
+                        const hpp = Number(r['HPP'] || r['hpp'] || r['Modal'] || r['modal'] || 0);
                         const price = Number(r['Harga Jual'] || r['harga'] || r['Harga'] || 0);
                         const stock = Number(r['Stok'] || r['stok'] || 0);
                         db.products.push({
@@ -1982,6 +2003,7 @@
                             sku: 'XLS',
                             name,
                             category,
+                            hpp,
                             price,
                             stocks: { [bId]: stock },
                             ownerId: currentUser.role === 'mitra' ? currentUser.id : 'u_mitra'
@@ -3030,9 +3052,23 @@
             }
 
             if (reportTab === 'laba_rugi') {
+                const prodHppMap = new Map((db.products || []).map(p => [p.id, Number(p.hpp ?? p.costPrice ?? p.buyPrice ?? 0)]));
+                const digBaseMap = new Map((db.digitalProducts || []).map(p => [p.code, Number(p.basePrice || 0)]));
+                const getSaleHpp = (s) => {
+                    if (s.totalHpp !== undefined && s.totalHpp !== null) return Number(s.totalHpp || 0);
+                    return (s.items || []).reduce((sum, it) => {
+                        const h = it.hpp !== undefined ? Number(it.hpp || 0) : (prodHppMap.get(it.id) || 0);
+                        return sum + (h * Number(it.qty || 0));
+                    }, 0);
+                };
+                const totalHppToko = activeSales.reduce((s, x) => s + getSaleHpp(x), 0);
+                const totalHppDigital = activeDigital.reduce((s, x) => {
+                    const h = x.basePrice !== undefined ? Number(x.basePrice || 0) : (digBaseMap.get(x.code) || 0);
+                    return s + h;
+                }, 0);
                 const totalInManual = visibleMutations.filter(m => m.type === 'in').reduce((s, x) => s + Number(x.amount || 0), 0);
                 const totalOutManual = visibleMutations.filter(m => m.type === 'out').reduce((s, x) => s + Number(x.amount || 0), 0);
-                const labaBersih = totalOmzetToko + totalOmzetDigital + totalInManual - totalOutManual;
+                const labaBersih = (totalOmzetToko - totalHppToko) + (totalOmzetDigital - totalHppDigital) + totalInManual - totalOutManual;
                 const periodFilterBar = `
                     <div class="bg-white p-3.5 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div class="font-bold text-slate-600">Periode Rincian:</div>
@@ -3059,8 +3095,16 @@
                 };
                 const grouped = {};
                 const ensure = (k) => { if (!grouped[k]) grouped[k] = { key: k, masuk: 0, keluar: 0 }; return grouped[k]; };
-                activeSales.forEach(s => { ensure(getGroupKey(s.date)).masuk += Number(s.total || 0); });
-                activeDigital.forEach(d => { ensure(getGroupKey(d.date)).masuk += Number(d.price || 0); });
+                activeSales.forEach(s => {
+                    const g = ensure(getGroupKey(s.date));
+                    g.masuk += Number(s.total || 0);
+                    g.keluar += getSaleHpp(s);
+                });
+                activeDigital.forEach(d => {
+                    const g = ensure(getGroupKey(d.date));
+                    g.masuk += Number(d.price || 0);
+                    g.keluar += Number(d.basePrice !== undefined ? d.basePrice : (digBaseMap.get(d.code) || 0));
+                });
                 visibleMutations.forEach(m => {
                     const g = ensure(getGroupKey(m.date));
                     if (m.type === 'in') g.masuk += Number(m.amount || 0);
@@ -3071,7 +3115,9 @@
                     <div class="bg-white p-6 rounded-3xl border border-slate-200 space-y-3 text-xs">
                         <div class="font-extrabold text-sm text-slate-800">Ringkasan Laba / Rugi</div>
                         <div class="flex justify-between py-2 border-b border-slate-100"><span>Pendapatan Penjualan Toko</span><b class="text-emerald-600">+${rupiah(totalOmzetToko)}</b></div>
+                        <div class="flex justify-between py-2 border-b border-slate-100"><span>HPP Penjualan Toko</span><b class="text-amber-600">-${rupiah(totalHppToko)}</b></div>
                         <div class="flex justify-between py-2 border-b border-slate-100"><span>Pendapatan PPOB</span><b class="text-emerald-600">+${rupiah(totalOmzetDigital)}</b></div>
+                        <div class="flex justify-between py-2 border-b border-slate-100"><span>HPP / Modal PPOB</span><b class="text-amber-600">-${rupiah(totalHppDigital)}</b></div>
                         <div class="flex justify-between py-2 border-b border-slate-100"><span>Pemasukan Kas Manual</span><b class="text-emerald-600">+${rupiah(totalInManual)}</b></div>
                         <div class="flex justify-between py-2 border-b border-slate-100"><span>Pengeluaran Kas Manual</span><b class="text-rose-600">-${rupiah(totalOutManual)}</b></div>
                         <div class="flex justify-between pt-2 text-base font-extrabold"><span>Estimasi Laba Bersih</span><span class="${labaBersih >= 0 ? 'text-indigo-600' : 'text-rose-600'}">${rupiah(labaBersih)}</span></div>
